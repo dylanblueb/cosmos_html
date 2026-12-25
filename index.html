@@ -276,10 +276,19 @@ function contactRange(civ, p) {
 function lifeFrac(world) { return Math.min(1, world.cycles / (CONFIG.EPOCH * CONFIG.LIFE_DAYS)); }
 /** 物质回收效率：宇宙后期逐渐衰减为 0（热寂） */
 function recycleFactor(world) { return Math.max(0, Math.min(1, (0.98 - lifeFrac(world)) / 0.24)); }
-const NAME_A = ['织光','沉星','赤渊','玄霜','琉璃','长夜','烬火','澜潮','青岚','白昼','渊歌','银潮','孤帆','青铜','白塔','回声','流萤','深蓝','晨曦','霁月','幽冥','衡天','流砂','苍穹','明镜','雾海','晚钟','鸣羽','星律','金穗','寒铁','虹桥','碧落','黄泉','朱雀','玄武','天枢','摇光','北辰','南烛','极光','潮汐','焰心','冰原','琥珀','墨玉','星尘','远航'];
+const NAME_A = ['织光','沉星','赤渊','玄霜','琉璃','长夜','烬火','澜潮','青岚','白昼','渊歌','银潮','孤帆','青铜','白塔','回声','流萤','深蓝','晨曦','霁月','幽冥','衡天','流砂','苍穹','明镜','雾海','晚钟','鸣羽','星律','金穗','寒铁','虹桥','碧落','黄泉','朱雀','玄武','天枢','摇光','北辰','南烛','极光','潮汐','焰心','冰原','琥珀','墨玉','星尘','远航','紫微','荧惑','太初','归墟','扶桑','昆仑','蓬莱','云梦','沧溟','赤霄','无垠','长庚','启明','织女','河鼓','天狼','参商','玉衡','开阳','天璇','鹊桥','烛龙','青鸾','白泽','重明','乌金','流火','凝霜','空山','微光'];
 const NAME_B = ['者','族','之民','议会','联邦','王朝','教团','之环','聚落','帝国','共生体','集群','学派','舰团','同盟','部落'];
-function civName(seedStr, id, used) {
+function civName(seedStr, id, used, avoid) {
     const r = mulberry32(hashSeed(seedStr + '#name' + id));
+    // 优先选一个当前没有文明在用的名字前缀，避免「寒铁族」「寒铁帝国」同时出现
+    for (let k = 0; k < 60 && avoid; k++) {
+        const a = NAME_A[Math.floor(r() * NAME_A.length)];
+        if (avoid.has(a)) continue;
+        for (let j = 0; j < 10; j++) {
+            const n = a + NAME_B[Math.floor(r() * NAME_B.length)];
+            if (!used.has(n)) { used.add(n); avoid.add(a); return n; }
+        }
+    }
     for (let k = 0; k < 30; k++) {
         const n = NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)];
         if (!used || !used.has(n)) { if (used) used.add(n); return n; }
@@ -384,10 +393,10 @@ function createWorld(params, seedStr) {
     for (let i = 0; i < stars.length; i++) stars[i].matter = CONFIG.TOTAL_MATTER * raw[i] / rs;
 
     // 文明：先建好档案，诞生时间与母星在诞生时才落地
-    const civs = [], usedNames = new Set();
+    const civs = [], usedNames = new Set(), usedPrefix = new Set();
     for (let i = 0; i < n; i++) {
         const c = new Civilization(i, rng);
-        c.name = civName(String(seedStr), i, usedNames);
+        c.name = civName(String(seedStr), i, usedNames, usedPrefix);
         c.bornAt = i < Math.max(2, Math.round(n * 0.2)) ? 0 : Math.floor(Math.pow(rng(), 0.8) * CONFIG.BIRTH_SPAN);
         civs.push(c);
     }
@@ -883,7 +892,8 @@ const Sim = (function () {
             if (rng() >= chance) continue;
             if (lifeFrac(world) > 0.9) return;
             const c = new Civilization(world.civs.length, rng);
-            c.name = civName(world.seed, c.id, world.usedNames);
+            const avoid = new Set(); for (const o of world.civs) if (o.alive || !o.born) avoid.add((o.name || '').slice(0, 2));
+            c.name = civName(world.seed, c.id, world.usedNames, avoid);
             world.civs.push(c);
             const inside = birth(world, c, s);
             let text;
@@ -981,19 +991,14 @@ const Render = (function () {
         cv.width = Math.round(W * ratio); cv.height = Math.round(H * ratio);
     }
     function scale() { return Math.max(W, H) / CONFIG.WORLD_W * (W < H ? 0.8 : 1) * cam.zoom; }
-    /** 对环面上的点，枚举所有落在屏幕内的副本 */
+    /** 环面上的点映射到屏幕（以镜头为中心的唯一位置） */
     function copies(x, y, m, fn) {
         const s = scale(), WW = CONFIG.WORLD_W, HH = CONFIG.WORLD_H;
         const dx = wrapDelta(x - cam.cx, WW), dy = wrapDelta(y - cam.cy, HH);
-        for (let kx = -2; kx <= 2; kx++) {
-            const sx = (dx + kx * WW) * s + W / 2;
-            if (sx < -m || sx > W + m) continue;
-            for (let ky = -2; ky <= 2; ky++) {
-                const sy = (dy + ky * HH) * s + H / 2;
-                if (sy < -m || sy > H + m) continue;
-                fn(sx, sy);
-            }
-        }
+        // 每个天体只画一次：取离镜头中心最近的那个位置（环面上的最短路径），不会出现重复的文明
+        const sx = dx * s + W / 2, sy = dy * s + H / 2;
+        if (sx < -m || sx > W + m || sy < -m || sy > H + m) return;
+        fn(sx, sy);
     }
     function pick(world, px, py) {
         let best = null, bd = 18 * 18;
