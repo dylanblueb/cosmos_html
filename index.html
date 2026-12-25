@@ -3,379 +3,149 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#05050f">
-<title>宇宙点状文明体系总体状态二维模拟器</title>
+<meta name="theme-color" content="#04040a">
+<meta name="description" content="一个每天自己演化的宇宙：每天一个纪元，文明诞生、接触、结盟、战争、飞升，直到热寂。人人看到的是同一个宇宙。">
+<title>宇宙文明 · 每日宇宙</title>
 <style>
-:root {
-    --accent: #4ecdc4;
-    --accent2: #45b7d1;
-    --danger: #ff6b6b;
-    --muted: #a0a0a0;
-    --panel-bg: rgba(10, 10, 26, 0.96);
-    --card-bg: rgba(0, 0, 0, 0.78);
-    --line: rgba(255, 255, 255, 0.1);
-    --panel-w: 350px;
-}
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { height: 100%; }
-body {
-    font-family: 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-    background: radial-gradient(ellipse at center, #0a0a1a 0%, #000 100%);
-    color: #fff;
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-}
-button, select, input { font: inherit; }
+:root{--fg:#e9e9ef;--mut:#8b8b98;--dim:#5a5a66;--line:rgba(255,255,255,.08);--glass:rgba(8,8,16,.72);--acc:#9fd3e0}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#04040a;color:var(--fg);font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+canvas#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#sky.dragging{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:14px}
 
-.universe-container {
-    display: grid;
-    grid-template-columns: var(--panel-w) 1fr;
-    height: 100%;
-}
+/* 顶部 */
+#top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(14px + env(safe-area-inset-top)) 18px 0;pointer-events:none;z-index:5}
+#top>*{pointer-events:auto}
+#title .back{font-size:.72rem;color:var(--dim);text-decoration:none;letter-spacing:.08em}
+#title .back:hover{color:var(--fg)}
+#title h1{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",serif;font-weight:400;font-size:1.45rem;letter-spacing:.08em;margin:4px 0 2px}
+#era{font-size:.82rem;color:var(--mut);letter-spacing:.04em}
+#era b{color:var(--fg);font-weight:500}
+#traits{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:.7rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--acc);letter-spacing:.05em}
+#stats{margin-top:8px;font-size:.74rem;color:var(--dim);letter-spacing:.03em}
+#stats span{color:var(--mut)}
+#tools{display:flex;gap:6px}
+#tools button{font-size:.8rem;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--mut);transition:color .2s,border-color .2s}
+#tools button:hover,#tools button.on{color:var(--fg);border-color:rgba(255,255,255,.22)}
 
-/* ---------- 控制面板 ---------- */
-.control-panel {
-    background: var(--panel-bg);
-    border-right: 1px solid var(--line);
-    padding: 26px 20px 30px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    z-index: 30;
-}
-.panel-head { display: flex; align-items: center; justify-content: center; position: relative; margin-bottom: 18px; }
-.title {
-    font-size: 1.6rem;
-    font-weight: 300;
-    text-align: center;
-    background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-.subtitle { text-align: center; font-size: 0.75rem; color: #777; margin: -10px 0 18px; }
-.drawer-close {
-    display: none;
-    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
-    background: rgba(255,255,255,0.08); border: 1px solid var(--line); color: #ddd;
-    border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 0.8rem;
-}
-.axioms {
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    padding: 15px;
-    margin-bottom: 20px;
-    border: 1px solid var(--line);
-}
-.axioms h4 { color: var(--accent); font-size: 0.9rem; margin-bottom: 10px; }
-.axioms ol { font-size: 0.85rem; color: var(--muted); padding-left: 20px; }
-.axioms li { margin-bottom: 5px; }
+/* 底部：字幕 + 时间轴 */
+#bottom{position:fixed;left:0;right:0;bottom:0;padding:0 18px calc(14px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+#bottom>*{pointer-events:auto}
+#caption{max-width:min(720px,92vw);text-align:center;font-size:1rem;line-height:1.6;letter-spacing:.03em;min-height:1.6em;margin-bottom:14px;opacity:0;transition:opacity .6s;text-shadow:0 1px 12px #000,0 0 2px #000;pointer-events:none}
+#caption.show{opacity:1}
+#caption small{display:block;font-size:.7rem;color:var(--mut);letter-spacing:.12em;margin-bottom:2px}
+#bar{width:min(720px,100%);display:flex;align-items:center;gap:12px;padding:8px 12px}
+#play{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;color:var(--fg);border:1px solid var(--line)}
+#speed{font-size:.75rem;color:var(--mut);padding:4px 8px;border-radius:8px;border:1px solid var(--line);min-width:38px}
+#track{flex:1;height:22px;position:relative;cursor:pointer}
+#track .rail{position:absolute;left:0;right:0;top:10px;height:2px;background:rgba(255,255,255,.1);border-radius:2px}
+#track .fill{position:absolute;left:0;top:10px;height:2px;background:var(--acc);border-radius:2px;width:0}
+#track .tick{position:absolute;top:6px;width:2px;height:10px;border-radius:1px;opacity:.85}
+#track .head{position:absolute;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--fg)}
+#clock{font-size:.72rem;color:var(--mut);font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
 
-.parameter-group {
-    margin-bottom: 18px;
-    padding: 15px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.parameter-group h3 { font-size: 1rem; margin-bottom: 12px; color: var(--accent); font-weight: 400; }
-.parameter { margin-bottom: 12px; }
-.parameter:last-child { margin-bottom: 0; }
-.parameter-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-.parameter label { font-size: 0.85rem; color: var(--muted); }
-.parameter .hint { font-size: 0.72rem; color: #666; margin-left: 4px; }
-.parameter-value { min-width: 50px; text-align: right; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
-.parameter input[type="range"] {
-    width: 100%; height: 22px; background: transparent; outline: none;
-    -webkit-appearance: none; appearance: none; touch-action: pan-y;
-}
-.parameter input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: rgba(255,255,255,0.15); border-radius: 2px; }
-.parameter input[type="range"]::-moz-range-track { height: 3px; background: rgba(255,255,255,0.15); border-radius: 2px; }
-.parameter input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px;
-    background: var(--accent); border-radius: 50%; cursor: pointer;
-    box-shadow: 0 0 10px rgba(78, 205, 196, 0.5);
-}
-.parameter input[type="range"]::-moz-range-thumb {
-    width: 16px; height: 16px; border: none; background: var(--accent); border-radius: 50%;
-    box-shadow: 0 0 10px rgba(78, 205, 196, 0.5);
-}
-.field { display: flex; gap: 8px; align-items: center; }
-.field input[type="text"], .field select {
-    flex: 1; min-width: 0; background: rgba(255,255,255,0.06); color: #fff;
-    border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 0.85rem;
-}
-.field select option { background: #111; }
-.small-btn {
-    background: rgba(255,255,255,0.08); color: #ddd; border: 1px solid var(--line);
-    border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 0.85rem; white-space: nowrap;
-}
-.small-btn:hover { background: rgba(78,205,196,0.18); }
-.rule-note { font-size: 0.74rem; color: #777; margin-top: 6px; line-height: 1.5; }
+/* 面板 */
+.panel{position:fixed;z-index:8;top:calc(70px + env(safe-area-inset-top));right:18px;width:340px;max-height:calc(100vh - 170px);overflow:auto;padding:18px 18px 16px;display:none}
+.panel.open{display:block}
+.panel h2{font-size:1rem;font-weight:500;letter-spacing:.06em;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.panel .sub{font-size:.76rem;color:var(--mut);margin-bottom:12px}
+.panel .x{position:absolute;right:10px;top:10px;color:var(--dim);font-size:1rem;width:28px;height:28px}
+.panel .x:hover{color:var(--fg)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.82rem;margin:10px 0 4px}
+.kv dt{color:var(--mut)}
+.kv dd{text-align:right}
+.chip{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.sec{font-size:.7rem;color:var(--dim);letter-spacing:.16em;margin:16px 0 8px}
+.ev{font-size:.8rem;line-height:1.55;color:#c9c9d3;padding:6px 0;border-top:1px solid var(--line);cursor:pointer}
+.ev:hover{color:var(--fg)}
+.ev .t{color:var(--dim);font-size:.7rem;margin-right:6px;font-variant-numeric:tabular-nums}
+.ev.major{color:var(--fg)}
+.cn{font-weight:500}
+.btn2{font-size:.78rem;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.btn2:hover,.btn2.on{color:var(--fg);border-color:rgba(255,255,255,.25)}
+.days{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.days button{font-size:.78rem;padding:8px 0;border-radius:8px;border:1px solid var(--line);color:var(--mut)}
+.days button:hover{color:var(--fg)}
+.days button.cur{color:#04040a;background:var(--acc);border-color:var(--acc)}
+.days button:disabled{opacity:.25;cursor:default}
+.const{font-size:.82rem}
+.const .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.const .row span:last-child{color:var(--mut);text-align:right}
+.axiom{font-size:.78rem;color:var(--mut);line-height:1.7;margin-top:6px}
+.lab label{display:block;font-size:.78rem;color:var(--mut);margin-top:10px}
+.lab label b{float:right;color:var(--fg);font-weight:500}
+.lab input[type=range]{width:100%;accent-color:#9fd3e0}
+.lab input[type=text]{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--fg);font:inherit;font-size:.8rem;margin-top:4px}
 
-.controls { display: flex; gap: 10px; margin-top: 6px; }
-.btn {
-    flex: 1; padding: 10px 6px;
-    background: linear-gradient(45deg, var(--accent), var(--accent2));
-    border: none; border-radius: 6px; color: #fff; font-weight: 500; cursor: pointer;
-    transition: transform .2s ease, box-shadow .2s ease;
-}
-.btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(78, 205, 196, 0.4); }
-.btn.secondary { background: rgba(255,255,255,0.1); }
-.btn.danger { background: linear-gradient(45deg, #ff6b6b, #ff5252); }
-.kbd-hint { font-size: 0.72rem; color: #666; margin-top: 12px; text-align: center; line-height: 1.6; }
-.links { font-size: 0.78rem; text-align: center; margin-top: 10px; }
-.links a { color: var(--accent2); text-decoration: none; }
+/* 加载 / 提示 */
+#loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#04040a;transition:opacity .8s}
+#loading.hide{opacity:0;pointer-events:none}
+#loading div{text-align:center;color:var(--mut);font-size:.85rem;letter-spacing:.1em}
+#loading h3{font-family:"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:1.3rem;color:var(--fg);letter-spacing:.2em;margin-bottom:12px}
+#loading .p{width:180px;height:1px;background:rgba(255,255,255,.1);margin:16px auto 0;position:relative;overflow:hidden}
+#loading .p i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);width:0}
+#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;max-width:min(520px,90vw);padding:12px 16px;font-size:.82rem;line-height:1.6;color:#d7d7e0;display:none}
+#toast.show{display:block}
+#endcard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;text-align:center;padding:22px 26px;display:none;max-width:90vw}
+#endcard.show{display:block}
+#endcard h3{font-family:"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:1.2rem;letter-spacing:.1em;margin-bottom:8px}
+#endcard p{font-size:.82rem;color:var(--mut);line-height:1.7;margin-bottom:14px}
 
-/* ---------- 模拟空间 ---------- */
-.simulation-space { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
-#universe-canvas {
-    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-    cursor: grab; touch-action: none;
-}
-#universe-canvas.dragging { cursor: grabbing; }
-
-.card {
-    position: absolute;
-    background: var(--card-bg);
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-}
-.stats-overlay { top: 20px; right: 20px; padding: 16px 18px; width: 230px; }
-.stat-item { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.88rem; }
-.stat-label { color: var(--muted); }
-.stat-value { color: var(--accent); font-weight: 500; min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
-.chart-wrap { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
-.chart-legend { display: flex; gap: 8px; font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; flex-wrap: wrap; }
-.chart-legend i { display: inline-block; width: 8px; height: 2px; vertical-align: middle; margin-right: 3px; }
-#history-chart { width: 100%; height: 60px; display: block; }
-
-.legend { bottom: 20px; left: 20px; padding: 12px 15px; }
-.legend summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); list-style: none; user-select: none; }
-.legend summary::-webkit-details-marker { display: none; }
-.legend summary::before { content: '▸ '; }
-.legend[open] summary::before { content: '▾ '; }
-.legend[open] summary { margin-bottom: 8px; }
-.legend-item { display: flex; align-items: center; margin-bottom: 7px; font-size: 0.82rem; }
-.legend-item:last-child { margin-bottom: 0; }
-.legend-color { width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; flex: none; }
-.legend-line { width: 14px; height: 0; margin-right: 8px; flex: none; border-top: 2px solid rgba(46,204,113,0.7); }
-.legend-line.enemy { border-top: 2px dashed rgba(231,76,60,0.8); }
-
-.crisis-indicator {
-    position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
-    background: rgba(255, 0, 0, 0.12); border: 1px solid rgba(255, 0, 0, 0.35);
-    border-radius: 8px; padding: 10px 20px; display: none; animation: pulse 1s infinite;
-    font-size: 0.9rem; text-align: center; pointer-events: none; z-index: 5;
-}
-.crisis-indicator.active { display: block; }
-.crisis-indicator.extinct { background: rgba(120,120,120,0.15); border-color: rgba(200,200,200,0.3); animation: none; }
-@keyframes pulse { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
-
-.inspector { bottom: 20px; right: 20px; width: 230px; padding: 14px 16px; display: none; font-size: 0.82rem; z-index: 6; }
-.inspector.active { display: block; }
-.inspector h4 { font-size: 0.95rem; font-weight: 500; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-.inspector h4 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-.inspector .close { background: none; border: none; color: #999; cursor: pointer; font-size: 1rem; padding: 0 2px; }
-.inspector .row { display: flex; justify-content: space-between; margin-bottom: 4px; }
-.inspector .row span:first-child { color: var(--muted); }
-.inspector .row span:last-child { font-variant-numeric: tabular-nums; }
-.inspector .bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; margin: 2px 0 7px; overflow: hidden; }
-.inspector .bar > div { height: 100%; background: var(--accent); }
-
-.chronicle { top: 20px; left: 20px; width: 290px; max-height: 46%; display: flex; flex-direction: column; padding: 12px 14px; z-index: 4; }
-.chronicle summary { cursor: pointer; font-size: 0.88rem; color: var(--accent); list-style: none; user-select: none; }
-.chronicle summary::-webkit-details-marker { display: none; }
-.chronicle summary::before { content: '▸ '; }
-.chronicle[open] summary::before { content: '▾ '; }
-.chron-sub { font-size: 0.72rem; color: #777; margin: 4px 0 6px; }
-.chron-list { list-style: none; overflow-y: auto; font-size: 0.78rem; line-height: 1.45; padding-right: 4px; }
-.chron-list li { padding: 4px 6px; border-radius: 6px; cursor: pointer; color: #bbb; display: flex; gap: 8px; }
-.chron-list li:hover { background: rgba(255,255,255,0.06); }
-.chron-list li.major { color: #fff; }
-.chron-list li.pre { opacity: 0.55; }
-.chron-list li .t { color: #666; font-variant-numeric: tabular-nums; min-width: 42px; flex: none; }
-.chron-list li .k { flex: none; }
-.chron-list li.cut { cursor: default; color: var(--accent); justify-content: center; font-size: 0.72rem; }
-.hint-toast {
-    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
-    font-size: 0.75rem; color: #888; pointer-events: none; white-space: nowrap;
-}
-
-.quickbar { display: none; }
-
-/* ---------- 窄屏：控制面板变为底部抽屉 ---------- */
-@media (max-width: 768px) {
-    .universe-container { grid-template-columns: 1fr; }
-    .control-panel {
-        position: fixed; left: 0; right: 0; bottom: 0;
-        max-height: 78vh; max-height: 78dvh;
-        border-right: none; border-top: 1px solid var(--line);
-        border-radius: 16px 16px 0 0;
-        padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
-        transform: translateY(105%);
-        transition: transform .28s ease;
-        box-shadow: 0 -10px 40px rgba(0,0,0,0.6);
-    }
-    .control-panel.open { transform: translateY(0); }
-    .drawer-close { display: block; }
-    .title { font-size: 1.25rem; }
-    .stats-overlay { top: calc(8px + env(safe-area-inset-top)); right: 8px; padding: 10px 12px; width: 168px; }
-    .stat-item { font-size: 0.76rem; margin-bottom: 4px; }
-    .stat-value { min-width: 40px; }
-    #history-chart { height: 40px; }
-    .chart-legend { font-size: 0.62rem; gap: 5px; }
-    .legend { left: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); padding: 8px 11px; }
-    .legend-item { font-size: 0.74rem; }
-    .crisis-indicator {
-        left: 8px; transform: none; top: calc(8px + env(safe-area-inset-top));
-        max-width: calc(100% - 192px); font-size: 0.75rem; padding: 7px 10px;
-    }
-    .chronicle { left: 8px; top: calc(56px + env(safe-area-inset-top)); width: calc(100% - 192px); max-height: 38%; padding: 8px 10px; }
-    .chron-list { font-size: 0.72rem; }
-    .inspector { right: 8px; left: auto; bottom: calc(70px + env(safe-area-inset-bottom)); width: 190px; font-size: 0.76rem; }
-    .hint-toast { display: none; }
-    .quickbar {
-        display: flex; gap: 8px; position: absolute; left: 50%; transform: translateX(-50%);
-        bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20;
-        background: var(--card-bg); border: 1px solid var(--line); border-radius: 26px; padding: 6px;
-        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    }
-    .quickbar button {
-        width: 46px; height: 40px; border-radius: 20px; border: none; cursor: pointer;
-        background: rgba(255,255,255,0.08); color: #fff; font-size: 1.05rem;
-    }
-    .quickbar button.primary { background: linear-gradient(45deg, var(--accent), var(--accent2)); }
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 25; display: none; }
-    .drawer-backdrop.open { display: block; }
-}
-@media (max-width: 380px) {
-    .stats-overlay { width: 150px; }
-    .crisis-indicator { max-width: calc(100% - 172px); }
+@media (max-width:640px){
+  #top{padding:calc(10px + env(safe-area-inset-top)) 12px 0;flex-direction:column;gap:10px}
+  #title h1{font-size:1.2rem}
+  #tools{flex-wrap:wrap}
+  #tools button{padding:6px 10px;font-size:.75rem}
+  .panel{left:8px;right:8px;width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));max-height:58vh}
+  #caption{font-size:.9rem;margin-bottom:10px}
+  #bottom{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
 }
 </style>
 </head>
 <body>
-<div class="universe-container">
-    <aside class="control-panel" id="control-panel" aria-label="控制面板">
-        <div class="panel-head">
-            <h1 class="title">宇宙文明演化模拟器</h1>
-            <button class="drawer-close" id="drawer-close" type="button">收起</button>
-        </div>
-        <p class="subtitle">宇宙点状文明体系总体状态二维模拟器</p>
+<canvas id="sky" aria-label="宇宙星图"></canvas>
 
-        <div class="axioms">
-            <h4>基础公理</h4>
-            <ol>
-                <li>生存是文明的第一需要</li>
-                <li>文明不断增长和扩张，但宇宙中的物质总量保持不变</li>
-                <li>信息与航行都不能超过光速</li>
-            </ol>
-        </div>
-
-        <!-- 参数控件由 UI 模块根据 PARAM_DEFS 生成 -->
-        <div id="param-groups"></div>
-
-        <div class="parameter-group">
-            <h3>宇宙设定</h3>
-            <div class="parameter">
-                <div class="parameter-row"><label>今日宇宙</label><span class="hint">每天一个，人人相同</span></div>
-                <div class="field">
-                    <button class="small-btn" id="daily-btn" type="button" style="flex:1">📅 打开今天的宇宙切片</button>
-                </div>
-                <p class="rule-note">按日期生成宇宙，直接跳到它历史中随机的一段，右侧「大事件」列出到此为止的宇宙编年史。</p>
-            </div>
-            <div class="parameter">
-                <div class="parameter-row"><label for="seed-input">随机种子</label><span class="hint">重置后生效，可写入 ?seed=</span></div>
-                <div class="field">
-                    <input type="text" id="seed-input" autocomplete="off" spellcheck="false">
-                    <button class="small-btn" id="seed-random" type="button" title="换一个随机种子">🎲 随机</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="controls">
-            <button class="btn" id="start-btn" type="button">启动</button>
-            <button class="btn secondary" id="step-btn" type="button">单步</button>
-            <button class="btn danger" id="reset-btn" type="button">重置</button>
-        </div>
-        <p class="kbd-hint">空格 启动/暂停 · → 单步 · R 重置<br>点击文明查看详情 · 拖动平移 · 滚轮/双指缩放 · 双击复位视图</p>
-        <p class="links"><a href="versions.html">历史版本</a></p>
-    </aside>
-
-    <main class="simulation-space" id="simulation-space">
-        <canvas id="universe-canvas" aria-label="宇宙模拟画布"></canvas>
-
-        <div class="crisis-indicator" id="crisis-indicator">资源枯竭！恒星中的可用物质所剩无几</div>
-
-        <div class="card stats-overlay">
-            <div class="stat-item"><span class="stat-label">存活文明</span><span class="stat-value" id="alive-civs">0</span></div>
-            <div class="stat-item"><span class="stat-label">灭绝文明</span><span class="stat-value" id="extinct-civs">0</span></div>
-            <div class="stat-item"><span class="stat-label">合作联盟</span><span class="stat-value" id="alliances">0</span></div>
-            <div class="stat-item"><span class="stat-label">战争冲突</span><span class="stat-value" id="conflicts">0</span></div>
-            <div class="stat-item"><span class="stat-label">星际文明</span><span class="stat-value" id="spacefaring">0</span></div>
-            <div class="stat-item"><span class="stat-label">未诞生</span><span class="stat-value" id="unborn">0</span></div>
-            <div class="stat-item"><span class="stat-label">航行中</span><span class="stat-value" id="fleets">0</span></div>
-            <div class="stat-item"><span class="stat-label">演化周期</span><span class="stat-value" id="cycles">0</span></div>
-            <div class="stat-item"><span class="stat-label">文明持有物质</span><span class="stat-value" id="civ-matter">0%</span></div>
-            <div class="stat-item"><span class="stat-label">宇宙物质总量</span><span class="stat-value" id="total-matter">10000</span></div>
-            <div class="chart-wrap">
-                <div class="chart-legend">
-                    <span><i style="background:#2ecc71"></i>存活</span>
-                    <span><i style="background:#4ecdc4"></i>文明物质</span>
-                    <span><i style="background:#e74c3c"></i>冲突</span>
-                </div>
-                <canvas id="history-chart"></canvas>
-            </div>
-        </div>
-
-        <details class="card legend" id="legend" open>
-            <summary>图例</summary>
-            <div class="legend-item"><div class="legend-color" style="background:#2ecc71"></div><span>富足文明 (&gt;60%资源)</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:#3498db"></div><span>稳定文明 (30-60%资源)</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:#f39c12"></div><span>贫瘠文明 (10-30%资源)</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:#e74c3c"></div><span>濒危文明 (&lt;10%资源)</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:#555"></div><span>灭绝文明</span></div>
-            <div class="legend-item"><div class="legend-line"></div><span>合作关系</span></div>
-            <div class="legend-item"><div class="legend-line enemy"></div><span>敌对关系</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:none;border:1px solid rgba(255,255,255,.5)"></div><span>空心外圈：尚未进入星际时代</span></div>
-            <div class="legend-item"><div class="legend-color" style="width:6px;height:6px;margin:0 13px 0 3px;border-radius:0;background:#fff5d2"></div><span>恒星（染色 = 疆域）</span></div>
-            <div class="legend-item"><div class="legend-line" style="border-color:#ff5a50"></div><span>舰队</span></div>
-            <div class="legend-item"><div class="legend-line" style="border-color:#5adcff"></div><span>殖民船</span></div>
-            <div class="legend-item"><div class="legend-line" style="border-color:#fff;border-top-width:1px"></div><span>光速信使</span></div>
-            <div class="legend-item"><div class="legend-color" style="background:none;border:1px solid rgba(180,200,255,.5)"></div><span>广播信号的光速波前</span></div>
-        </details>
-
-        <details class="card chronicle" id="chronicle" open>
-            <summary id="chron-title">宇宙大事件</summary>
-            <div id="chron-sub" class="chron-sub"></div>
-            <ol id="chron-list" class="chron-list"></ol>
-        </details>
-        <div class="card inspector" id="inspector" aria-live="polite"></div>
-        <div class="hint-toast" id="hint-toast">点击任意文明查看详情</div>
-
-        <div class="quickbar" id="quickbar">
-            <button class="primary" id="qb-play" type="button" aria-label="启动/暂停">▶</button>
-            <button id="qb-step" type="button" aria-label="单步">⏭</button>
-            <button id="qb-reset" type="button" aria-label="重置">↺</button>
-            <button id="qb-panel" type="button" aria-label="参数">⚙</button>
-        </div>
-    </main>
+<div id="top">
+  <div id="title">
+    <a class="back" href="/">← 实验室</a>
+    <h1>宇宙文明</h1>
+    <div id="era"></div>
+    <div id="traits"></div>
+    <div id="stats"></div>
+  </div>
+  <div id="tools">
+    <button id="bConst" type="button">本宇宙常数</button>
+    <button id="bLog" type="button">编年史</button>
+    <button id="bDays" type="button">回看</button>
+    <button id="bCam" type="button" class="on">导演镜头</button>
+    <button id="bLab" type="button" style="display:none">参数</button>
+  </div>
 </div>
-<div class="drawer-backdrop" id="drawer-backdrop"></div>
 
+<div class="panel glass" id="pConst"><button class="x" data-close>✕</button><div id="constBody"></div></div>
+<div class="panel glass" id="pLog"><button class="x" data-close>✕</button><h2>编年史</h2><div class="sub" id="logSub"></div><div style="margin-bottom:6px"><button class="btn2 on" id="logMajor" type="button">只看大事</button></div><div id="logBody"></div></div>
+<div class="panel glass" id="pDays"><button class="x" data-close>✕</button><h2>回看</h2><div class="sub">选一个纪元，从它的开头重放</div><div class="days" id="daysBody"></div></div>
+<div class="panel glass" id="pCiv"><button class="x" data-close>✕</button><div id="civBody"></div></div>
+<div class="panel glass lab" id="pLab"><button class="x" data-close>✕</button><h2>实验室参数</h2><div class="sub">自由实验模式，参数实时生效（首批文明数需重置）</div><div id="labBody"></div></div>
+
+<div id="toast" class="glass"></div>
+<div id="endcard" class="glass"><h3 id="endTitle"></h3><p id="endText"></p><button class="btn2" id="replay" type="button">重看这个纪元</button></div>
+
+<div id="bottom">
+  <div id="caption"></div>
+  <div id="bar" class="glass">
+    <button id="play" type="button" aria-label="播放/暂停">❚❚</button>
+    <button id="speed" type="button">1×</button>
+    <div id="track"><div class="rail"></div><div class="fill"></div><div id="ticks"></div><div class="head"></div></div>
+    <div id="clock"></div>
+  </div>
+</div>
+
+<div id="loading"><div><h3>宇宙正在演化</h3><span id="loadText">从大爆炸开始推演</span><div class="p"><i id="loadBar"></i></div></div></div>
 <script>
-'use strict';
-/* =====================================================================
- * 宇宙点状文明体系总体状态二维模拟器
- * 模块：CONFIG / RNG / SpatialGrid / State(Civilization, createWorld)
- *       Sim(step) / Render / Chart / UI / App(主循环)
- * 模拟在固定的“世界坐标”(WORLD_W × WORLD_H) 中运行，与画布尺寸无关；
- * 渲染时再按视图变换缩放到屏幕，因此窗口变化不影响模拟结果。
- * ===================================================================== */
 (function (global) {
 
 // ============================== CONFIG ==============================
@@ -385,12 +155,18 @@ const CONFIG = {
     TOTAL_MATTER: 10000,        // 宇宙物质总量（公理二），恒定
     STAR_COUNT: 150,            // 恒星系数量：物质只存在于恒星、文明、舰队与星际介质中
     LIGHT_SPEED: 4,             // 光速（世界单位 / 周期）：信息最快的传播速度
-    BIRTH_SPAN: 900,            // 文明在 [0, BIRTH_SPAN) 周期内陆续诞生
+    BIRTH_SPAN: 5000,           // 文明在 [0, BIRTH_SPAN) 周期内陆续诞生（约前 10 个纪元）
+    EPOCH: 500,                 // 一个纪元 = 现实中的一天
+    LIFE_DAYS: 42,              // 一个宇宙从大爆炸到热寂共 42 个纪元
+    ORIGIN: '2026-12-25',       // 第 1 号宇宙的大爆炸之日（北京时间）
+    TECH_K: 0.16,               // 科技发展速度系数
+    WAR_K: 0.45,                // 战争频率系数
+    ASCEND_AFTER: 2000,         // 神级文明维持这么久后可能飞升
     STEPS_PER_SPEED: 1.2,       // 速度 50 ≈ 60 步/秒
     MAX_STEPS_PER_FRAME: 12,
     UI_INTERVAL_MS: 250,
     HISTORY_MAX: 400,
-    EVENTS_MAX: 400,
+    EVENTS_MAX: 4000,
     CRISIS_RATIO: 0.25          // 恒星剩余物质低于此比例 → 资源枯竭
 };
 
@@ -412,6 +188,39 @@ function defaultParams() {
     const p = { mode: 'conserved' };
     for (const d of PARAM_DEFS) p[d.key] = d.value;
     return p;
+}
+
+/** 每个宇宙随机掷出一组常数：同一套规则，不同的性格 */
+function rollConstants(seedStr) {
+    const r = mulberry32(hashSeed(String(seedStr) + '#constants'));
+    const u = (a, b, d) => +(a + r() * (b - a)).toFixed(d);
+    const p = defaultParams();
+    p.initialCivs = Math.round(18 + r() * 16);
+    p.aggression = u(0.15, 0.75, 2);
+    p.cooperation = u(0.2, 0.85, 2);
+    p.suspicion = u(0.15, 0.85, 2);
+    p.growthRate = u(1.0, 2.0, 1);
+    p.resourceEfficiency = u(0.35, 0.65, 2);
+    p.contactLevel = r() < 0.2 ? 2 : r() < 0.85 ? 3 : 4;
+    p.detectionRange = Math.round(u(110, 190, 0) / 10) * 10;
+    p.disasterRate = u(0.5, 1.6, 1);
+    p.lifeRate = u(0.6, 1.5, 1);
+    return p;
+}
+/** 由常数概括出这个宇宙的性格 */
+function universeTraits(p) {
+    const t = [];
+    if (p.suspicion > 0.6 && p.aggression > 0.45) t.push('黑暗森林');
+    else if (p.cooperation > 0.65 && p.suspicion < 0.45) t.push('星海同盟');
+    else if (p.aggression > 0.6) t.push('好战');
+    else if (p.aggression < 0.3) t.push('温和');
+    if (p.disasterRate > 1.3) t.push('动荡');
+    if (p.lifeRate > 1.25) t.push('生机勃勃');
+    if (p.growthRate > 1.75) t.push('早熟');
+    if (p.contactLevel >= 4) t.push('孤独');
+    else if (p.contactLevel <= 2) t.push('喧闹');
+    if (!t.length) t.push('平衡');
+    return t;
 }
 
 const COLORS = {
@@ -462,6 +271,20 @@ function contactRange(civ, p) {
     const gate = Math.max(1, p.contactLevel || 1);
     if (!civ.alive || civ.level < gate) return 0;
     return p.detectionRange * (1 + 0.4 * (civ.level - gate)) * (1 + 0.04 * Math.min(10, civ.stars.size - 1));
+}
+/** 宇宙寿命进度 0..1 */
+function lifeFrac(world) { return Math.min(1, world.cycles / (CONFIG.EPOCH * CONFIG.LIFE_DAYS)); }
+/** 物质回收效率：宇宙后期逐渐衰减为 0（热寂） */
+function recycleFactor(world) { return Math.max(0, Math.min(1, (0.98 - lifeFrac(world)) / 0.24)); }
+const NAME_A = ['织光','沉星','赤渊','玄霜','琉璃','长夜','烬火','澜潮','青岚','白昼','渊歌','银潮','孤帆','青铜','白塔','回声','流萤','深蓝','晨曦','霁月','幽冥','衡天','流砂','苍穹','明镜','雾海','晚钟','鸣羽','星律','金穗','寒铁','虹桥','碧落','黄泉','朱雀','玄武','天枢','摇光','北辰','南烛','极光','潮汐','焰心','冰原','琥珀','墨玉','星尘','远航'];
+const NAME_B = ['者','族','之民','议会','联邦','王朝','教团','之环','聚落','帝国','共生体','集群','学派','舰团','同盟','部落'];
+function civName(seedStr, id, used) {
+    const r = mulberry32(hashSeed(seedStr + '#name' + id));
+    for (let k = 0; k < 30; k++) {
+        const n = NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)];
+        if (!used || !used.has(n)) { if (used) used.add(n); return n; }
+    }
+    return '文明' + id;
 }
 function fleetSpeed(level) { return Math.min(CONFIG.LIGHT_SPEED * 0.6, 0.8 + 0.25 * level); }
 
@@ -561,15 +384,16 @@ function createWorld(params, seedStr) {
     for (let i = 0; i < stars.length; i++) stars[i].matter = CONFIG.TOTAL_MATTER * raw[i] / rs;
 
     // 文明：先建好档案，诞生时间与母星在诞生时才落地
-    const civs = [];
+    const civs = [], usedNames = new Set();
     for (let i = 0; i < n; i++) {
         const c = new Civilization(i, rng);
+        c.name = civName(String(seedStr), i, usedNames);
         c.bornAt = i < Math.max(2, Math.round(n * 0.2)) ? 0 : Math.floor(Math.pow(rng(), 0.8) * CONFIG.BIRTH_SPAN);
         civs.push(c);
     }
 
     const world = {
-        seed: String(seedStr), rng, civs, stars,
+        seed: String(seedStr), rng, civs, stars, usedNames,
         cycles: 0,
         env: 0,                          // 星际介质中的自由物质
         fleets: [],
@@ -584,6 +408,8 @@ function createWorld(params, seedStr) {
         summary: null
     };
     for (const c of civs) if (c.bornAt === 0) Sim.birth(world, c);
+    const first = civs.filter(c => c.born);
+    Sim.log(world, 'bigbang', '大爆炸：宇宙诞生。最早的生命出现在 ' + first.map(c => c.name).join('、'), first[0] ? first[0].x : 400, first[0] ? first[0].y : 400, first.map(c => c.id), true);
     world.summary = summarize(world);
     recordHistory(world, true);
     return world;
@@ -597,7 +423,7 @@ const Sim = (function () {
         if (world.events.length > CONFIG.EVENTS_MAX) world.events.splice(0, world.events.length - CONFIG.EVENTS_MAX);
     }
     function once(world, key) { if (world.milestones[key]) return false; world.milestones[key] = true; return true; }
-    function name(c) { return '#' + c.id; }
+    function name(c) { return c.name || ('#' + c.id); }
 
     function setLevel(world, c, lv) {
         if (c.tech > 8.99) c.tech = 8.99;
@@ -632,7 +458,7 @@ const Sim = (function () {
         c.stars.add(best.id);
         const take = Math.min(best.matter * 0.3, 40);
         best.matter -= take; c.resources = take; c.peakResources = take;
-        if (world.cycles > 0 && !star) log(world, 'birth', '文明 ' + name(c) + ' 诞生' + inside, c.x, c.y, [c.id], !!inside);
+        if (world.cycles > 0 && !star) log(world, 'birth', '文明 ' + name(c) + ' 诞生' + inside, c.x, c.y, [c.id], !!inside || world.cycles < CONFIG.BIRTH_SPAN);
         return inside;
     }
 
@@ -696,8 +522,8 @@ const Sim = (function () {
         }
         // 科技：与体量无关，速度因文明而异，偶有突破（技术爆炸）
         const prevLv = c.level;
-        c.tech += 0.0035 * c.growthFactor * p.growthRate * (c.resources > consumption * 5 ? 1 : 0.3) / (1 + 0.6 * Math.max(0, c.level - 2));   // 越往上越难
-        if (rng() < 0.0004) {
+        c.tech += CONFIG.TECH_K * (c.silent ? 0.85 : 1.15) * 0.0035 * c.growthFactor * p.growthRate * (c.resources > consumption * 5 ? 1 : 0.3) / (1 + 0.6 * Math.max(0, c.level - 2));   // 越往上越难
+        if (rng() < 0.00007) {
             const jump = 0.6 + rng() * 1.2;
             c.tech += jump;
             if (Math.floor(c.tech) > prevLv) log(world, 'boom', '技术爆炸：' + name(c) + ' 突然跃升至 ' + levelName(Math.floor(c.tech)), c.x, c.y, [c.id], true);
@@ -711,6 +537,7 @@ const Sim = (function () {
                 log(world, 'filter', '大过滤器：' + name(c) + ' 在迈入' + levelName(lv) + '时' + (lv === 2 ? '毁于环境崩溃' : '毁于核战争'), c.x, c.y, [c.id], true);
                 return;
             }
+            if (lv !== p.contactLevel && lv >= 2 && once(world, 'lv' + lv)) log(world, 'boom', name(c) + ' 成为宇宙中第一个' + levelName(lv) + '文明', c.x, c.y, [c.id], true);
             if (lv === 2 && !c.silent && c.sigStart < 0) c.sigStart = world.cycles;   // 无线电开始泄露
             if (lv === p.contactLevel) {
                 if (c.silent && c.sigStart < 0 && rng() < 0.3) c.sigStart = world.cycles;  // 静默文明也可能忍不住广播
@@ -720,7 +547,7 @@ const Sim = (function () {
         }
         // 内乱：资源吃紧时更容易发生
         const stress = c.resources < consumption * 8 ? 4 : 1;
-        if (rng() < 0.0004 * stress * p.disasterRate && c.stars.size > 0) collapse(world, c);
+        if (rng() < 0.00012 * stress * p.disasterRate && c.stars.size > 0) collapse(world, c);
         if (!c.alive) return;
         // 饥荒：入不敷出时规模萎缩，萎缩到底才灭亡
         if (c.resources < consumption) {
@@ -729,6 +556,16 @@ const Sim = (function () {
         }
         if (c.resources < 0) c.resources = 0;
         if (c.resources > c.peakResources) c.peakResources = c.resources;
+        // 飞升：神级文明维持足够久后，可能离开这个宇宙，把星系留给后来者
+        if (c.level >= 8) {
+            if (c.lv8Since === undefined) c.lv8Since = world.cycles;
+            else if (world.cycles - c.lv8Since > CONFIG.ASCEND_AFTER && rng() < 0.0004) {
+                const n = c.stars.size;
+                kill(world, c, null, '飞升');
+                c.ascended = true;
+                log(world, 'ascend', name(c) + ' 完成飞升，离开了这个宇宙，留下 ' + n + ' 个空无一人的星系', c.x, c.y, [c.id], true);
+            }
+        }
     }
 
     /** 花掉的物质大部分在母星系内循环（废热、残骸落回行星），其余散入星际介质 */
@@ -736,7 +573,7 @@ const Sim = (function () {
         if (amount <= 0) return;
         c.resources -= amount;
         const home = world.stars[c.home];
-        if (home && home.alive && home.owner === c.id) { home.matter += amount * 0.9; world.env += amount * 0.1; }
+        if (home && home.alive && home.owner === c.id) { const k = 0.5 + 0.4 * recycleFactor(world); home.matter += amount * k; world.env += amount * (1 - k); }
         else world.env += amount;
     }
 
@@ -794,11 +631,12 @@ const Sim = (function () {
             const threat = info.seenLevel >= a.level - 1;            // 不确定对方是否会先动手
             const weak = info.seenLevel <= a.level - 2;
             const desperate = a.resources < a.size * 3;
-            let pAttack = p.aggression * a.aggressiveness * 0.04;
-            if (threat) pAttack += p.suspicion * a.aggressiveness * 0.03;   // 猜疑链：先下手为强
-            if (weak) pAttack += p.aggression * 0.03;
-            if (desperate) pAttack += 0.05;
-            if (a.enemies.has(id)) pAttack += 0.05;
+            let pAttack = CONFIG.WAR_K * p.aggression * a.aggressiveness * 0.04;
+            if (threat) pAttack += CONFIG.WAR_K * p.suspicion * a.aggressiveness * 0.03;   // 猜疑链：先下手为强
+            if (weak) pAttack += CONFIG.WAR_K * p.aggression * 0.03;
+            if (b.loud) pAttack += CONFIG.WAR_K * p.suspicion * 0.025;          // 广播者更容易招来打击
+            if (desperate) pAttack += CONFIG.WAR_K * 0.08;
+            if (a.enemies.has(id)) pAttack += CONFIG.WAR_K * 0.05;
             if (rng() < pAttack && a.resources > 15) { launch(world, a, b, 'attack', p); continue; }
             if (!a.enemies.has(id) && rng() < p.cooperation * a.cooperativeness * 0.03 * (1 - p.suspicion * 0.5)) {
                 launch(world, a, b, 'msg', p);
@@ -911,7 +749,7 @@ const Sim = (function () {
             if (take >= 0) {
                 b.stars.delete(take); a.stars.add(take); world.stars[take].owner = a.id;
             } else {
-                kill(world, b, a, '被 #' + a.id + ' 毁灭');
+                kill(world, b, a, '被 ' + name(a) + ' 毁灭');
                 const prey = levelName(b.level);
                 log(world, 'destroy', name(a) + ' 的舰队毁灭了' + prey + '的 ' + name(b), b.x, b.y, [a.id, b.id], true);
             }
@@ -941,7 +779,7 @@ const Sim = (function () {
     // ---------- 6. 天灾：超新星 ----------
     function disasters(world, p) {
         const rng = world.rng;
-        if (rng() >= 0.0012 * p.disasterRate) return;
+        if (rng() >= 0.0006 * p.disasterRate) return;
         const s = world.stars[Math.floor(rng() * world.stars.length)];
         if (!s.alive) return;
         const R = 30 + rng() * 50;
@@ -965,13 +803,31 @@ const Sim = (function () {
 
     // ---------- 7. 星际介质重新凝聚成恒星（物质循环） ----------
     function recycle(world) {
-        if (world.env <= 0) return;
-        const share = world.env * 0.02;
+        const f = lifeFrac(world), rf = recycleFactor(world);
+        // 熵增：恒星持续向星际介质辐射物质，后期越来越快
+        if (world.cycles % 10 === 0) {
+            const leak = 0.002 * (0.3 + 5 * Math.max(0, f - 0.75));
+            for (const s of world.stars) {
+                if (!s.alive) continue;
+                const m = s.matter * leak; s.matter -= m; world.env += m;
+                if (rf < 0.3 && s.matter < 4) {
+                    world.env += s.matter; s.matter = 0; s.alive = false;
+                    if (s.owner >= 0) { const o = world.civs[s.owner]; if (o.home !== s.id) { o.stars.delete(s.id); s.owner = -1; } }
+                    if (once(world, 'firstburnout')) log(world, 'burnout', '第一颗恒星燃尽熄灭：宇宙开始走向寒冷', s.x, s.y, [], true);
+                }
+            }
+        }
+        if (world.cycles === CONFIG.EPOCH * CONFIG.LIFE_DAYS - 1) {
+            const surv = world.civs.filter(c => c.alive);
+            log(world, 'end', '宇宙走向热寂。' + (surv.length ? '坚持到最后的：' + surv.slice(0, 6).map(name).join('、') : '没有任何文明坚持到最后'), 400, 400, surv.map(c => c.id), true);
+        }
+        if (world.env <= 0 || rf <= 0) return;
+        const share = world.env * 0.02 * rf;
         world.env -= share;
         const rng = world.rng;
         for (let k = 0; k < 3; k++) {
             let s = world.stars[Math.floor(rng() * world.stars.length)];
-            if (!s.alive && rng() < 0.3) { s.alive = true; s.reignitedAt = world.cycles; }   // 恒星残骸偶尔重新点燃
+            if (!s.alive && rng() < 0.3 * rf) { s.alive = true; s.reignitedAt = world.cycles; }   // 恒星残骸偶尔重新点燃
             if (!s.alive) s = world.stars.find(x => x.alive) || s;
             s.matter += share / 3;
         }
@@ -1025,7 +881,9 @@ const Sim = (function () {
             const greener = s.matter > before * 1.25 || (s.reignitedAt !== undefined && world.cycles - s.reignitedAt < 400);
             const chance = 0.02 * p.lifeRate * (1 + (grave ? 3 : 0) + (greener ? 2 : 0)) * (s.owner >= 0 ? 0.4 : 1);
             if (rng() >= chance) continue;
+            if (lifeFrac(world) > 0.9) return;
             const c = new Civilization(world.civs.length, rng);
+            c.name = civName(world.seed, c.id, world.usedNames);
             world.civs.push(c);
             const inside = birth(world, c, s);
             let text;
@@ -1090,694 +948,546 @@ function recordHistory(world, force) {
     }
 }
 
-// ============================== RENDER ==============================
-const Render = (function () {
-    let canvas, ctx, dpr = 1, cssW = 1, cssH = 1;
-    const view = { fit: 1, zoom: 1, panX: 0, panY: 0 };
-    let stars = [];
+// ============================== 日历：每天一个纪元 ==============================
+function todayStr() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()); }
+function daysBetween(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+function dateAdd(a, n) { return new Date(Date.parse(a + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+/** 某一天属于第几号宇宙的第几个纪元 */
+function calendar(dateStr) {
+    const idx = Math.max(0, daysBetween(CONFIG.ORIGIN, dateStr));
+    const u = Math.floor(idx / CONFIG.LIFE_DAYS);
+    return { universe: u + 1, day: idx % CONFIG.LIFE_DAYS + 1, seed: 'universe-' + (u + 1), bigBang: dateAdd(CONFIG.ORIGIN, u * CONFIG.LIFE_DAYS) };
+}
+function civHue(c) { return (c.id * 137.508 + 20) % 360; }
+function civColor(c, a, l) { return 'hsla(' + civHue(c).toFixed(0) + ',72%,' + (l || 64) + '%,' + (a === undefined ? 1 : a) + ')'; }
+const KIND_COLORS = { destroy: '#ff6b5b', war: '#ff6b5b', darkforest: '#ff3d6e', supernova: '#ffd36b', ascend: '#c8a8ff', alliance: '#6fe3c0',
+    contact: '#9fd3e0', space: '#9fd3e0', rebirth: '#8fe38f', filter: '#ff9f5b', collapse: '#ff9f5b', starve: '#c98a5b', hegemon: '#ffe08a',
+    empire: '#ffe08a', bigbang: '#ffffff', boom: '#8fb8ff', burnout: '#a08070', end: '#ffffff', birth: '#8fe38f' };
 
+// ============================== RENDER：环面无限平铺的星图 ==============================
+const Render = (function () {
+    let cv, ctx, W = 0, H = 0, ratio = 1;
+    const cam = { cx: 400, cy: 400, zoom: 1 };
+    let dust = [];
     function init(c) {
-        canvas = c;
-        ctx = canvas.getContext('2d');
-        // 背景星空（纯装饰，不使用模拟 RNG）
+        cv = c; ctx = c.getContext('2d');
         const r = mulberry32(12345);
-        stars = [];
-        for (let i = 0; i < 220; i++) {
-            stars.push({ x: -400 + r() * (CONFIG.WORLD_W + 800), y: -400 + r() * (CONFIG.WORLD_H + 800), s: r() < 0.9 ? 1 : 1.8, a: 0.15 + r() * 0.45 });
+        dust = [];
+        for (let i = 0; i < 700; i++) dust.push([r() * CONFIG.WORLD_W, r() * CONFIG.WORLD_H, r()]);
+    }
+    function resize() {
+        ratio = Math.min(2, global.devicePixelRatio || 1);
+        W = global.innerWidth; H = global.innerHeight;
+        cv.width = Math.round(W * ratio); cv.height = Math.round(H * ratio);
+    }
+    function scale() { return Math.max(W, H) / CONFIG.WORLD_W * (W < H ? 0.8 : 1) * cam.zoom; }
+    /** 对环面上的点，枚举所有落在屏幕内的副本 */
+    function copies(x, y, m, fn) {
+        const s = scale(), WW = CONFIG.WORLD_W, HH = CONFIG.WORLD_H;
+        const dx = wrapDelta(x - cam.cx, WW), dy = wrapDelta(y - cam.cy, HH);
+        for (let kx = -2; kx <= 2; kx++) {
+            const sx = (dx + kx * WW) * s + W / 2;
+            if (sx < -m || sx > W + m) continue;
+            for (let ky = -2; ky <= 2; ky++) {
+                const sy = (dy + ky * HH) * s + H / 2;
+                if (sy < -m || sy > H + m) continue;
+                fn(sx, sy);
+            }
         }
     }
-
-    function resize(w, h, ratio) {
-        cssW = Math.max(1, w); cssH = Math.max(1, h);
-        dpr = Math.min(ratio || 1, 3);
-        canvas.width = Math.round(cssW * dpr);
-        canvas.height = Math.round(cssH * dpr);
-        view.fit = Math.min(cssW / CONFIG.WORLD_W, cssH / CONFIG.WORLD_H) * 0.92;
-    }
-
-    function scale() { return view.fit * view.zoom; }
-    function worldToScreen(x, y) {
-        const s = scale();
-        return { x: (x - CONFIG.WORLD_W / 2) * s + cssW / 2 + view.panX, y: (y - CONFIG.WORLD_H / 2) * s + cssH / 2 + view.panY };
-    }
-    function screenToWorld(x, y) {
-        const s = scale();
-        return { x: (x - cssW / 2 - view.panX) / s + CONFIG.WORLD_W / 2, y: (y - cssH / 2 - view.panY) / s + CONFIG.WORLD_H / 2 };
-    }
-    function zoomAt(sx, sy, factor) {
-        const w = screenToWorld(sx, sy);
-        view.zoom = Math.min(8, Math.max(0.3, view.zoom * factor));
-        const s = scale();
-        view.panX = sx - cssW / 2 - (w.x - CONFIG.WORLD_W / 2) * s;
-        view.panY = sy - cssH / 2 - (w.y - CONFIG.WORLD_H / 2) * s;
-    }
-    function pan(dx, dy) { view.panX += dx; view.panY += dy; }
-    function resetView() { view.zoom = 1; view.panX = 0; view.panY = 0; }
-
-    function pick(world, sx, sy) {
-        const w = screenToWorld(sx, sy);
-        const s = scale();
-        let best = null, bestD = Infinity;
+    function pick(world, px, py) {
+        let best = null, bd = 18 * 18;
         for (const c of world.civs) {
-            if (!c.born) continue;
-            const d = torusDist(c.x, c.y, wrapX(w.x), wrapY(w.y));
-            const hit = Math.max(c.radius + 4 / s, 16 / s);
-            if (d <= hit && d < bestD) { best = c; bestD = d; }
+            if (!c.alive) continue;
+            copies(c.x, c.y, 20, (sx, sy) => { const d = (sx - px) ** 2 + (sy - py) ** 2; if (d < bd) { bd = d; best = c; } });
         }
         return best;
     }
+    function screenToWorldDelta(dx, dy) { const s = scale(); return [dx / s, dy / s]; }
 
-    function centerOn(x, y) {
-        const s = scale();
-        view.panX = -(x - CONFIG.WORLD_W / 2) * s;
-        view.panY = -(y - CONFIG.WORLD_H / 2) * s;
-    }
+    function draw(world, sel, follow) {
+        const s = scale(), t = world.cycles;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        // 背景
+        const g = ctx.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+        g.addColorStop(0, '#0a0a18'); g.addColorStop(1, '#030307');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // 星尘（世界坐标，随视角移动）
+        ctx.fillStyle = 'rgba(200,210,255,0.22)';
+        for (const d of dust) copies(d[0], d[1], 2, (sx, sy) => ctx.fillRect(sx, sy, d[2] < 0.9 ? 0.8 : 1.4, d[2] < 0.9 ? 0.8 : 1.4));
 
-    function draw(world, params, selectedId) {
-        const s = scale();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(dpr * s, 0, 0, dpr * s,
-            dpr * (cssW / 2 + view.panX - CONFIG.WORLD_W / 2 * s),
-            dpr * (cssH / 2 + view.panY - CONFIG.WORLD_H / 2 * s));
-        const px = 1 / s;
-        const W = CONFIG.WORLD_W, H = CONFIG.WORLD_H, TAU = Math.PI * 2;
-        const civs = world.civs, t = world.cycles;
+        // 疆域：每个被占有的星系周围一团柔和的光
+        const tr = 30 * s;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const st of world.stars) {
+            if (st.owner < 0) continue;
+            const o = world.civs[st.owner];
+            if (!o || !o.alive) continue;
+            copies(st.x, st.y, tr, (sx, sy) => {
+                const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, tr);
+                gg.addColorStop(0, civColor(o, 0.16, 55)); gg.addColorStop(1, civColor(o, 0, 55));
+                ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(sx, sy, tr, 0, 6.2832); ctx.fill();
+            });
+        }
+        ctx.globalCompositeOperation = 'source-over';
 
-        // 背景星空（装饰）
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        for (const st of stars) { ctx.globalAlpha = st.a * 0.6; ctx.fillRect(st.x, st.y, st.s * px, st.s * px); }
-        ctx.globalAlpha = 1;
+        // 恒星
+        for (const st of world.stars) {
+            const r = st.alive ? Math.max(0.6, Math.min(2.6, Math.sqrt(st.matter) * 0.18)) * Math.sqrt(cam.zoom) : 0.7;
+            ctx.fillStyle = st.alive ? (st.owner >= 0 ? 'rgba(255,248,230,0.9)' : 'rgba(220,225,255,0.55)') : 'rgba(140,90,80,0.35)';
+            copies(st.x, st.y, 4, (sx, sy) => { ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fill(); });
+        }
 
-        // 宇宙边界（环面：虚线表示首尾相接）
-        ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-        ctx.lineWidth = px;
-        ctx.setLineDash([6 * px, 6 * px]);
-        ctx.strokeRect(0, 0, W, H);
+        // 关系线
+        ctx.lineWidth = 1;
+        for (const a of world.civs) {
+            if (!a.alive) continue;
+            for (const id of a.allies) if (id > a.id) link(a, world.civs[id], 'rgba(111,227,192,0.32)', null);
+            for (const id of a.enemies) if (id > a.id) link(a, world.civs[id], 'rgba(255,107,91,0.22)', [3, 4]);
+        }
         ctx.setLineDash([]);
 
-        // 疆域（每个文明拥有的星系周围的晕）
-        for (const c of civs) {
-            if (!c.alive || c.stars.size === 0) continue;
-            ctx.beginPath();
-            for (const sid of c.stars) { const st = world.stars[sid]; ctx.moveTo(st.x + 16, st.y); ctx.arc(st.x, st.y, 16, 0, TAU); }
-            ctx.fillStyle = 'hsla(' + c.hue.toFixed(0) + ',70%,55%,0.07)';
-            ctx.fill();
-        }
-
-        // 光速波前：广播文明发出的信号以光速向外扩散
-        ctx.lineWidth = px;
-        ctx.beginPath();
-        for (const c of civs) {
+        // 广播信号：一圈圈向外扩散的光速波前
+        for (const c of world.civs) {
             if (!c.loud) continue;
-            const r = (t - c.sigStart) * CONFIG.LIGHT_SPEED;
-            if (r <= 0 || r > 560) continue;
-            ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, TAU);
-        }
-        ctx.strokeStyle = 'rgba(180,200,255,0.07)';
-        ctx.stroke();
-
-        // 恒星：无主为淡黄，有主染上文明色；大小表示剩余物质
-        for (const st of world.stars) {
-            const r = st.alive ? 0.6 + Math.sqrt(st.matter) / 9 : 0.5;
-            if (!st.alive) ctx.fillStyle = 'rgba(120,120,120,0.35)';
-            else if (st.owner >= 0) ctx.fillStyle = 'hsla(' + civs[st.owner].hue.toFixed(0) + ',75%,65%,0.9)';
-            else ctx.fillStyle = 'rgba(255,245,210,0.55)';
-            ctx.fillRect(st.x - r, st.y - r, 2 * r, 2 * r);
+            const R = ((t - c.sigStart) * CONFIG.LIGHT_SPEED) % 180;
+            const a = 0.09 * (1 - R / 180);
+            ctx.strokeStyle = civColor(c, a, 75);
+            copies(c.x, c.y, R * s + 2, (sx, sy) => { ctx.beginPath(); ctx.arc(sx, sy, R * s, 0, 6.2832); ctx.stroke(); });
         }
 
-        // 主动探测范围
-        for (const col in RING_COLORS) {
-            ctx.beginPath();
-            let any = false;
-            for (const c of civs) {
-                if (!c.alive || c.color !== col) continue;
-                const r = contactRange(c, params);
-                if (r <= 0) continue;
-                ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, TAU);
-                any = true;
-            }
-            if (any) { ctx.strokeStyle = RING_COLORS[col]; ctx.stroke(); }
-        }
-
-        // 关系线（沿环面最短路径）：跨边时两端各画一段，从对边接回目标，并裁剪在宇宙范围内
-        const tline = (ax, ay, bx, by) => {
-            const dx = torusDX(ax, bx), dy = torusDY(ay, by);
-            ctx.moveTo(ax, ay); ctx.lineTo(ax + dx, ay + dy);
-            if (Math.abs(bx - ax) > CONFIG.WORLD_W / 2 || Math.abs(by - ay) > CONFIG.WORLD_H / 2) {
-                ctx.moveTo(bx, by); ctx.lineTo(bx - dx, by - dy);
-            }
-        };
-        ctx.save();
-        ctx.beginPath(); ctx.rect(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H); ctx.clip();
-        const rel = (set, style, width, dash) => {
-            ctx.beginPath();
-            for (const c of civs) {
-                if (!c.alive) continue;
-                for (const id of c[set]) {
-                    if (id < c.id) continue;
-                    const o = civs[id];
-                    tline(c.x, c.y, o.x, o.y);
-                }
-            }
-            ctx.strokeStyle = style; ctx.lineWidth = width * px;
-            if (dash) ctx.setLineDash([5 * px, 5 * px]);
-            ctx.stroke(); ctx.setLineDash([]);
-        };
-        rel('allies', 'rgba(46, 204, 113, 0.3)', 2, false);
-        rel('enemies', 'rgba(231, 76, 60, 0.3)', 1, true);
-
-        const sel = selectedId >= 0 ? civs[selectedId] : null;
-        if (sel && sel.alive) {
-            ctx.beginPath();
-            for (const id of sel.allies) { const o = civs[id]; tline(sel.x, sel.y, o.x, o.y); }
-            ctx.strokeStyle = 'rgba(46, 204, 113, 0.85)'; ctx.lineWidth = 2.5 * px; ctx.stroke();
-            ctx.beginPath();
-            for (const id of sel.enemies) { const o = civs[id]; tline(sel.x, sel.y, o.x, o.y); }
-            ctx.strokeStyle = 'rgba(231, 76, 60, 0.9)'; ctx.lineWidth = 1.5 * px;
-            ctx.setLineDash([5 * px, 4 * px]); ctx.stroke(); ctx.setLineDash([]);
-        }
-        ctx.restore();
-
-        // 飞行中的舰队 / 殖民船 / 信使
+        // 舰队 / 殖民船 / 信使：带航迹
         for (const f of world.fleets) {
-            const k = Math.min(1, f.travelled / f.dist);
-            const x = wrapX(f.x0 + f.dx * k), y = wrapY(f.y0 + f.dy * k);
-            const ux = f.dx / f.dist, uy = f.dy / f.dist;
-            const col = f.type === 'attack' ? 'rgba(255,90,80,0.95)' : f.type === 'colony' ? 'rgba(90,220,255,0.9)' : 'rgba(255,255,255,0.85)';
-            const tail = f.type === 'msg' ? 10 : 6;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - ux * tail, y - uy * tail);
-            ctx.strokeStyle = col; ctx.lineWidth = (f.type === 'attack' ? 1.6 : 1) * px; ctx.stroke();
-            const r = f.type === 'attack' ? 1.6 : 1.1;
-            ctx.fillStyle = col; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+            const p1 = f.travelled / f.dist, p0 = Math.max(0, (f.travelled - (f.type === 'msg' ? 30 : 22)) / f.dist);
+            const col = f.type === 'attack' ? '255,107,91' : f.type === 'colony' ? '111,211,255' : '255,255,255';
+            copies(f.x0 + f.dx * p1, f.y0 + f.dy * p1, 40 * s, (sx, sy) => {
+                const bx = sx - f.dx * (p1 - p0) * s, by = sy - f.dy * (p1 - p0) * s;
+                const lg = ctx.createLinearGradient(bx, by, sx, sy);
+                lg.addColorStop(0, 'rgba(' + col + ',0)'); lg.addColorStop(1, 'rgba(' + col + ',0.85)');
+                ctx.strokeStyle = lg; ctx.lineWidth = f.type === 'attack' ? 1.6 : 1;
+                ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(sx, sy); ctx.stroke();
+                ctx.fillStyle = 'rgba(' + col + ',1)'; ctx.fillRect(sx - 1, sy - 1, 2, 2);
+            });
         }
+        ctx.lineWidth = 1;
 
-        // 超新星闪光
+        // 墓地：近期灭亡的文明留下一个淡淡的记号
+        ctx.strokeStyle = 'rgba(160,160,175,0.35)';
+        for (const gv of world.graves) {
+            const age = t - gv.t; if (age > 1500) continue;
+            ctx.globalAlpha = 1 - age / 1500;
+            copies(gv.x, gv.y, 6, (sx, sy) => { ctx.beginPath(); ctx.moveTo(sx - 3, sy - 3); ctx.lineTo(sx + 3, sy + 3); ctx.moveTo(sx + 3, sy - 3); ctx.lineTo(sx - 3, sy + 3); ctx.stroke(); });
+        }
+        ctx.globalAlpha = 1;
+
+        // 超新星
         for (const fl of world.flashes) {
-            const age = t - fl.t, k = Math.min(1, age / 80);
-            ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r * (0.3 + 0.7 * Math.min(1, age / 15)), 0, TAU);
-            ctx.fillStyle = 'rgba(255,230,160,' + (0.25 * (1 - k)).toFixed(3) + ')'; ctx.fill();
-            ctx.strokeStyle = 'rgba(255,240,200,' + (0.6 * (1 - k)).toFixed(3) + ')'; ctx.lineWidth = px; ctx.stroke();
+            const k = (t - fl.t) / 80; if (k > 1) continue;
+            ctx.strokeStyle = 'rgba(255,211,107,' + (0.8 * (1 - k)) + ')'; ctx.lineWidth = 2;
+            copies(fl.x, fl.y, fl.r * s, (sx, sy) => {
+                ctx.beginPath(); ctx.arc(sx, sy, fl.r * s * (0.2 + 0.8 * k), 0, 6.2832); ctx.stroke();
+                ctx.fillStyle = 'rgba(255,240,200,' + (0.5 * (1 - k)) + ')'; ctx.beginPath(); ctx.arc(sx, sy, 6 * (1 - k) + 2, 0, 6.2832); ctx.fill();
+            });
+            ctx.lineWidth = 1;
         }
 
-        // 文明本体
-        const order = [COLORS.dead, COLORS.endangered, COLORS.poor, COLORS.stable, COLORS.rich];
-        for (const col of order) {
-            ctx.beginPath();
-            let any = false;
-            for (const c of civs) {
-                if (!c.born || c.color !== col) continue;
-                const r = c.alive ? c.radius : 2.2;
-                ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, TAU);
-                any = true;
-            }
-            if (any) { ctx.fillStyle = col; ctx.globalAlpha = col === COLORS.dead ? 0.6 : 1; ctx.fill(); ctx.globalAlpha = 1; }
-        }
-        // 尚未进入星际时代的文明：空心外圈，表示还困在母星
-        ctx.beginPath();
-        for (const c of civs) {
-            if (!c.alive || c.level >= params.contactLevel) continue;
-            const r = c.radius + 2.5;
-            ctx.moveTo(c.x + r, c.y); ctx.arc(c.x, c.y, r, 0, TAU);
-        }
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = px; ctx.stroke();
-
-        if (sel) {
-            ctx.beginPath();
-            ctx.arc(sel.x, sel.y, (sel.alive ? sel.radius : 2.2) + 5 * px, 0, TAU);
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * px; ctx.stroke();
-            const r = contactRange(sel, params);
-            if (sel.alive && r > 0) {
-                ctx.beginPath(); ctx.arc(sel.x, sel.y, r, 0, TAU);
-                ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = px;
-                ctx.setLineDash([3 * px, 6 * px]); ctx.stroke(); ctx.setLineDash([]);
-            }
+        // 文明
+        const zs = Math.sqrt(cam.zoom);
+        ctx.font = '11px -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
+        ctx.textBaseline = 'middle';
+        for (const c of world.civs) {
+            if (!c.alive) continue;
+            const r = (2 + c.level * 0.75) * zs;
+            const space = c.level >= (world.contactLevel || 3);
+            const isSel = sel === c.id, isFol = follow && follow.has(c.id);
+            const showName = isSel || isFol || space || cam.zoom > 1.7 || (world.summary && world.summary.alive <= 14);
+            copies(c.x, c.y, 80, (sx, sy) => {
+                ctx.fillStyle = civColor(c, 0.18); ctx.beginPath(); ctx.arc(sx, sy, r * 2.6, 0, 6.2832); ctx.fill();
+                ctx.fillStyle = civColor(c, 1, 68); ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fill();
+                if (space) { ctx.strokeStyle = civColor(c, 0.7, 75); ctx.beginPath(); ctx.arc(sx, sy, r + 3, 0, 6.2832); ctx.stroke(); }
+                if (isSel) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(sx, sy, r + 8, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
+                if (showName) {
+                    ctx.fillStyle = isSel ? '#fff' : civColor(c, 0.85, 80);
+                    ctx.fillText((isFol ? '★ ' : '') + c.name, sx + r + 6, sy);
+                }
+            });
         }
     }
-
-    return { init, resize, draw, pick, pan, zoomAt, resetView, centerOn, view };
-})();
-
-// ============================== 历史曲线 ==============================
-const Chart = (function () {
-    let canvas, ctx, w = 1, h = 1, dpr = 1;
-    function init(c) { canvas = c; ctx = c.getContext('2d'); }
-    function resize(ratio) {
-        dpr = Math.min(ratio || 1, 3);
-        w = Math.max(1, canvas.clientWidth || 190);
-        h = Math.max(1, canvas.clientHeight || 60);
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+    function link(a, b, color, dash) {
+        if (!b || !b.alive) return;
+        const s = scale(), dx = torusDX(a.x, b.x), dy = torusDY(a.y, b.y);
+        ctx.strokeStyle = color; ctx.setLineDash(dash || []);
+        copies(a.x, a.y, Math.max(Math.abs(dx), Math.abs(dy)) * s + 10, (sx, sy) => {
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + dx * s, sy + dy * s); ctx.stroke();
+        });
     }
-    function line(hist, get, max, color) {
-        const n = hist.length;
-        ctx.beginPath();
-        for (let i = 0; i < n; i++) {
-            const x = n === 1 ? w : (i / (n - 1)) * w;
-            const v = Math.max(0, Math.min(1, get(hist[i]) / max));
-            const y = h - 2 - v * (h - 4);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
-    }
-    function draw(world) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(0, h / 2 + 0.5); ctx.lineTo(w, h / 2 + 0.5); ctx.stroke();
-        const hist = world.history;
-        if (!hist.length) return;
-        let maxC = 1;
-        for (const p of hist) if (p.conflicts > maxC) maxC = p.conflicts;
-        line(hist, p => p.conflicts, maxC, '#e74c3c');
-        line(hist, p => p.ratio, 1, '#4ecdc4');
-        let maxA = world.initialCount; for (const h of hist) if (h.alive > maxA) maxA = h.alive;
-        line(hist, p => p.alive, maxA, '#2ecc71');
-    }
-    return { init, resize, draw };
-})();
-
-// ============================== UI ==============================
-const UI = (function () {
-    const $ = id => document.getElementById(id);
-    const els = {};
-    const last = {};      // 上次写入的文本，避免重复写 DOM
-
-    function setText(el, key, text) {
-        if (last[key] === text) return;
-        last[key] = text;
-        el.textContent = text;
-    }
-
-    function buildParams(params, onChange) {
-        const host = $('param-groups');
-        const groups = [];
-        for (const d of PARAM_DEFS) if (!groups.includes(d.group)) groups.push(d.group);
-        let html = '';
-        for (const g of groups) {
-            html += '<div class="parameter-group"><h3>' + g + '</h3>';
-            for (const d of PARAM_DEFS.filter(x => x.group === g)) {
-                html += '<div class="parameter"><div class="parameter-row"><label for="' + d.id + '">' + d.label +
-                    (d.hint ? '<span class="hint">' + d.hint + '</span>' : '') + '</label>' +
-                    '<span class="parameter-value" id="' + d.id + '-value"></span></div>' +
-                    '<input type="range" id="' + d.id + '" min="' + d.min + '" max="' + d.max + '" step="' + d.step + '" value="' + params[d.key] + '"></div>';
-            }
-            html += '</div>';
-        }
-        host.innerHTML = html;
-        for (const d of PARAM_DEFS) {
-            const input = $(d.id), out = $(d.id + '-value');
-            const sync = () => {
-                const v = parseFloat(input.value);
-                if (!isFinite(v)) return;
-                params[d.key] = v;
-                out.textContent = v.toFixed(d.digits);
-                onChange(d.key, v);
-            };
-            input.addEventListener('input', sync);
-            out.textContent = Number(params[d.key]).toFixed(d.digits);
-        }
-    }
-
-    function init() {
-        for (const id of ['alive-civs', 'extinct-civs', 'alliances', 'conflicts', 'cycles', 'civ-matter', 'total-matter',
-            'spacefaring', 'unborn', 'fleets', 'chronicle', 'chron-title', 'chron-sub', 'chron-list',
-            'crisis-indicator', 'inspector', 'start-btn', 'qb-play', 'seed-input', 'hint-toast'])
-            els[id] = $(id);
-    }
-
-    function updateStats(world, running) {
-        const s = world.summary;
-        setText(els['alive-civs'], 'alive', String(s.alive));
-        setText(els['extinct-civs'], 'dead', String(s.dead));
-        setText(els['alliances'], 'all', String(s.alliances));
-        setText(els['conflicts'], 'con', String(s.conflicts));
-        setText(els['cycles'], 'cyc', String(world.cycles));
-        setText(els['spacefaring'], 'sf', String(s.spacefaring));
-        setText(els['unborn'], 'ub', String(s.unborn));
-        setText(els['fleets'], 'fl', String(s.fleets));
-        setText(els['civ-matter'], 'cm', s.civRatio > 10 ? s.civRatio.toFixed(0) + '×' : (s.civRatio * 100).toFixed(1) + '%');
-        setText(els['total-matter'], 'tm', compact(s.totalMatter));
-
-        let crisis = '';
-        if (s.alive === 0 && s.unborn === 0) crisis = 'extinct';
-        else if (s.crisis) crisis = 'crisis';
-        if (last.crisis !== crisis) {
-            last.crisis = crisis;
-            const el = els['crisis-indicator'];
-            el.classList.toggle('active', crisis !== '');
-            el.classList.toggle('extinct', crisis === 'extinct');
-            el.textContent = crisis === 'extinct' ? '所有文明均已灭绝 · 第 ' + world.cycles + ' 周期' : '资源枯竭！恒星中的可用物质所剩无几';
-        }
-        setPlaying(running);
-    }
-
-    function setPlaying(running) {
-        const t = running ? '暂停' : '启动';
-        setText(els['start-btn'], 'play', t);
-        setText(els['qb-play'], 'qbplay', running ? '⏸' : '▶');
-    }
-
-    function fmt(v, d) { return Number(v).toFixed(d); }
-    function compact(v) {
-        if (v >= 1e8) return (v / 1e8).toFixed(1) + '亿';
-        if (v >= 1e5) return (v / 1e4).toFixed(0) + '万';
-        return v.toFixed(0);
-    }
-
-    function updateInspector(world, selectedId, params) {
-        const el = els['inspector'];
-        if (selectedId < 0) {
-            if (last.insp !== '') { last.insp = ''; el.classList.remove('active'); el.innerHTML = ''; }
-            return;
-        }
-        const c = world.civs[selectedId];
-        let aliveKnown = 0;
-        for (const id of c.known.keys()) if (world.civs[id].alive) aliveKnown++;
-        const ratio = Math.max(0, Math.min(1, c.resourceRatio));
-        const range = params ? contactRange(c, params) : 0;
-        const cause = c.cause ? '（' + c.cause + '）' : '';
-        const rows = [
-            ['状态', c.statusText() + (c.born && !c.alive ? cause : '')],
-            ['资源', fmt(c.resources, 1) + ' / 峰值 ' + fmt(c.peakResources, 0)],
-            ['科技', 'Lv' + c.level + ' ' + levelName(c.level) + ' · ' + fmt(c.tech, 2)],
-            ['规模 · 疆域', fmt(c.size, 2) + ' · ' + (c.alive ? c.stars.size : (c.starsAtDeath || 0)) + ' 星系'],
-            ['星际航行', !c.alive ? '—' : (range > 0 ? '已解锁 · 航程 ' + fmt(range, 0) : '未解锁（需 Lv' + (params ? params.contactLevel : '?') + '）')],
-            ['策略', c.silent ? (c.loud ? '静默（已暴露）' : '静默隐藏') : (c.loud ? '广播中' : '尚无信号')],
-            ['效率 · 发展速度', fmt(c.efficiency, 2) + ' · ×' + fmt(c.growthFactor, 2)],
-            ['攻击性 · 合作性', fmt(c.aggressiveness, 2) + ' · ' + fmt(c.cooperativeness, 2)],
-            ['诞生', c.born ? '第 ' + c.bornAt + ' 周期' : '第 ' + c.bornAt + ' 周期（未到）'],
-            ['年龄', !c.born ? '—' : c.alive ? c.age + ' 周期' : c.age + '（灭绝于第 ' + c.diedAt + ' 周期）'],
-            ['盟友 · 敌人', c.alive ? c.allies.size + ' · ' + c.enemies.size : '—'],
-            ['已知存活文明', String(aliveKnown)],
-            ['冲突 · 合作次数', c.conflicts + ' · ' + c.cooperations]
-        ];
-        let html = '<h4><span><span class="dot" style="background:' + c.color + '"></span>文明 #' + c.id + '</span>' +
-            '<button class="close" type="button" data-close="1" aria-label="关闭">✕</button></h4>' +
-            '<div class="bar"><div style="width:' + (ratio * 100).toFixed(1) + '%;background:' + c.color + '"></div></div>';
-        for (const r of rows) html += '<div class="row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>';
-        if (last.insp !== html) {
-            last.insp = html;
-            el.innerHTML = html;
-            el.classList.add('active');
-        }
-    }
-
-    const KIND_ICON = { birth: '🌱', contact: '📡', space: '🚀', boom: '💥', filter: '☢️', collapse: '🔥', starve: '🥀',
-        war: '⚔️', destroy: '💀', rebirth: '🌿', alliance: '🤝', darkforest: '🌲', empire: '🌌', supernova: '✴️', hegemon: '👑' };
-    function updateChronicle(world) {
-        const sub = world.sliceStart
-            ? '今日宇宙 · 种子 ' + world.seed + ' · 从第 ' + world.sliceStart + ' 周期切入'
-            : '种子 ' + world.seed + ' · 共 ' + world.events.length + ' 条记录';
-        setText(els['chron-sub'], 'chsub', sub);
-        setText(els['chron-title'], 'chtitle', world.sliceStart ? '今日宇宙 · 大事件' : '宇宙大事件');
-        const evs = world.events;
-        const key = evs.length + ':' + (evs.length ? evs[evs.length - 1].t : 0) + ':' + world.sliceStart + ':' + world.seed;
-        if (last.chron === key) return;
-        last.chron = key;
-        let html = '';
-        let cutDone = !world.sliceStart;
-        const shown = [];
-        for (let i = evs.length - 1; i >= 0 && shown.length < 80; i--) {
-            const e = evs[i];
-            if (!e.major && e.t < (world.sliceStart || 0)) continue;     // 前史只保留大事
-            shown.push(i);
-        }
-        for (const i of shown) {
-            const e = evs[i];
-            if (!cutDone && e.t < world.sliceStart) { html += '<li class="cut">—— 切片开始前的宇宙前史 ——</li>'; cutDone = true; }
-            const cls = (e.major ? 'major' : '') + (world.sliceStart && e.t < world.sliceStart ? ' pre' : '');
-            html += '<li class="' + cls + '" data-ev="' + i + '"><span class="t">' + e.t + '</span><span class="k">' + (KIND_ICON[e.kind] || '·') + '</span><span>' + e.text + '</span></li>';
-        }
-        if (!html) html = '<li class="cut">宇宙还很安静……</li>';
-        els['chron-list'].innerHTML = html;
-    }
-
-    return { init, buildParams, updateStats, updateInspector, updateChronicle, setPlaying, els };
+    return { init, resize, draw, pick, cam, scale, screenToWorldDelta, get W() { return W; }, get H() { return H; } };
 })();
 
 // ============================== APP ==============================
 const App = (function () {
-    const params = defaultParams();
-    let world = null;
-    let running = false;
-    let acc = 0, lastT = 0, lastUI = 0;
-    let dirty = true;
-    let selectedId = -1;
-    let seedStr = '';
+    const $ = id => document.getElementById(id);
+    const q = global.URLSearchParams && global.location ? new URLSearchParams(global.location.search) : { has: () => false, get: () => null };
+    const LAB = q.has('lab');
+    const BASE_SPEED = CONFIG.EPOCH / 75;          // 1× ：一个纪元约 75 秒演完
+    const SPEEDS = LAB ? [1, 4, 16, 64] : [1, 4, 16];
+    let cal, params, world, dayStart = 0, dayEnd = 0, viewDay = 1;
+    let playing = true, speedIdx = 0, acc = 0, busy = false;
+    let sel = -1, follow = new Set(), director = true, userUntil = 0;
+    let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
+    let labSeed = q.get('seed') || 'lab';
 
-    function todaySeed() {
-        const d = new Date();
-        const pad = v => String(v).padStart(2, '0');
-        return 'day-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    // ---------- 推演 ----------
+    function build(toCycle, done) {
+        busy = true;
+        const ld = $('loading'); ld.classList.remove('hide');
+        let w = world;
+        if (!w || w.cycles > toCycle || w.seed !== (LAB ? labSeed : cal.seed)) { w = createWorld(params, LAB ? labSeed : cal.seed); w.contactLevel = params.contactLevel; }
+        const from = w.cycles, total = Math.max(1, toCycle - from);
+        (function chunk() {
+            const t0 = performance.now();
+            while (w.cycles < toCycle && performance.now() - t0 < 40) Sim.step(w, params);
+            $('loadBar').style.width = (100 * (w.cycles - from) / total).toFixed(1) + '%';
+            $('loadText').textContent = '从大爆炸推演到第 ' + (Math.floor(toCycle / CONFIG.EPOCH) + 1) + ' 纪元';
+            if (w.cycles < toCycle) { setTimeout(chunk, 0); return; }
+            world = w; busy = false; lastEv = toCycle === 0 ? 0 : world.events.length;
+            setTimeout(() => ld.classList.add('hide'), 150);
+            done && done();
+        })();
     }
-    function readSeedFromURL() {
-        try {
-            const q = new URLSearchParams(global.location.search);
-            const s = q.get('seed');
-            if (s !== null && s.trim() !== '') return s.trim();
-        } catch (e) { /* ignore */ }
-        return null;
-    }
-    function writeSeedToURL(s) {
-        try {
-            const url = new URL(global.location.href);
-            url.searchParams.set('seed', s);
-            global.history.replaceState(null, '', url.toString());
-        } catch (e) { /* file:// 等环境可能不允许，忽略 */ }
-    }
-
-    function reset() {
-        const input = UI.els['seed-input'];
-        if (input && input.value.trim() !== '') seedStr = input.value.trim();
-        if (!seedStr) seedStr = randomSeedString();
-        if (input) input.value = seedStr;
-        writeSeedToURL(seedStr);
-        world = createWorld(params, seedStr);
-        // 今日宇宙：种子以 day- 开头时，直接快进到当天随机选定的历史切片
-        if (/^day-/.test(seedStr)) {
-            const r = mulberry32(hashSeed(seedStr + '#slice'));
-            const start = 250 + Math.floor(r() * 1350);
-            for (let i = 0; i < start; i++) Sim.step(world, params);
-            world.sliceStart = start;
-        }
-        selectedId = -1;
-        acc = 0;
-        dirty = true;
-        refreshUI(true);
+    function openDay(d) {
+        viewDay = d;
+        dayStart = (d - 1) * CONFIG.EPOCH; dayEnd = d * CONFIG.EPOCH;
+        $('endcard').classList.remove('show');
+        build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); });
     }
 
-    function stepOnce() {
-        if (!world || (world.summary.alive === 0 && world.summary.unborn === 0)) return;
-        Sim.step(world, params);
-        dirty = true;
-    }
-
-    function setRunning(v) {
-        running = v && (world.summary.alive > 0 || world.summary.unborn > 0);
-        acc = 0;
-        UI.setPlaying(running);
-    }
-
-    function refreshUI(chartToo) {
-        UI.updateStats(world, running);
-        UI.updateInspector(world, selectedId, params);
-        UI.updateChronicle(world);
-        if (chartToo !== false) Chart.draw(world);
-    }
-
+    // ---------- 帧循环 ----------
     function frame(now) {
-        const dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0;
-        lastT = now;
-        if (running) {
-            acc += dt * params.simulationSpeed * CONFIG.STEPS_PER_SPEED;
-            let n = Math.floor(acc);
-            acc -= n;
-            if (n > CONFIG.MAX_STEPS_PER_FRAME) { n = CONFIG.MAX_STEPS_PER_FRAME; acc = 0; }
-            for (let i = 0; i < n; i++) {
-                Sim.step(world, params);
-                if (world.summary.alive === 0 && world.summary.unborn === 0) { running = false; break; }
+        const dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
+        if (world && !busy) {
+            if (playing) {
+                acc += dt * BASE_SPEED * SPEEDS[speedIdx] * (focus && director ? 0.6 : 1);
+                let n = Math.min(60, Math.floor(acc)); acc -= n;
+                while (n-- > 0) {
+                    if (!LAB && world.cycles >= dayEnd) { playing = false; setPlay(); showEnd(); break; }
+                    Sim.step(world, params);
+                    if (LAB && world.cycles >= CONFIG.EPOCH * CONFIG.LIFE_DAYS) { playing = false; setPlay(); break; }
+                }
+                scanEvents();
             }
-            if (n > 0) dirty = true;
-        }
-        if (dirty) {
-            Render.draw(world, params, selectedId);
-            dirty = false;
-        }
-        if (now - lastUI >= CONFIG.UI_INTERVAL_MS) {
-            lastUI = now;
-            refreshUI(true);
+            camera(dt);
+            Render.draw(world, sel, follow);
+            if (now - uiT > 250) { uiT = now; renderStats(); renderTrack(); if (sel >= 0 && $('pCiv').classList.contains('open')) renderCiv(); }
         }
         global.requestAnimationFrame(frame);
     }
 
-    function forceUI() { lastUI = 0; dirty = true; }
-
-    function setupCanvas() {
-        const canvas = document.getElementById('universe-canvas');
-        const space = document.getElementById('simulation-space');
-        const chartCanvas = document.getElementById('history-chart');
-        Render.init(canvas);
-        Chart.init(chartCanvas);
-        const doResize = () => {
-            const r = space.getBoundingClientRect();
-            Render.resize(r.width, r.height, global.devicePixelRatio || 1);
-            Chart.resize(global.devicePixelRatio || 1);
-            dirty = true;
-            if (world) Chart.draw(world);
-        };
-        doResize();
-        if (typeof global.ResizeObserver === 'function') new global.ResizeObserver(doResize).observe(space);
-        global.addEventListener('resize', doResize);
-        // devicePixelRatio 变化（拖到另一块屏幕 / 浏览器缩放）
-        if (global.matchMedia) {
-            const watchDpr = () => {
-                const mq = global.matchMedia('(resolution: ' + (global.devicePixelRatio || 1) + 'dppx)');
-                const h = () => { doResize(); watchDpr(); };
-                if (mq.addEventListener) mq.addEventListener('change', h, { once: true });
-            };
-            watchDpr();
+    // ---------- 导演镜头：大事件时推近 ----------
+    function scanEvents() {
+        const ev = world.events;
+        for (let i = lastEv; i < ev.length; i++) {
+            const e = ev[i];
+            if (!e.major) continue;
+            caption(e);
+            if (director && performance.now() > userUntil) focus = { x: e.x, y: e.y, until: performance.now() + 4200, zoom: e.kind === 'end' ? 0.9 : 2.1 };
         }
-        setupPointer(canvas);
+        lastEv = ev.length;
+    }
+    function camera(dt) {
+        const cam = Render.cam;
+        const now = performance.now();
+        if (now < userUntil) return;
+        let tx, ty, tz;
+        if (focus && director && now < focus.until) { tx = focus.x; ty = focus.y; tz = focus.zoom; }
+        else {
+            focus = null;
+            if (!director) return;
+            drift += dt;
+            tx = cam.cx + 4 * dt; ty = cam.cy + 1.5 * dt; tz = 1;
+        }
+        const k = 1 - Math.exp(-dt * 1.6);
+        cam.cx = wrapX(cam.cx + wrapDelta(tx - cam.cx, CONFIG.WORLD_W) * k);
+        cam.cy = wrapY(cam.cy + wrapDelta(ty - cam.cy, CONFIG.WORLD_H) * k);
+        cam.zoom += (tz - cam.zoom) * k;
+    }
+    function caption(e) {
+        const el = $('caption');
+        el.innerHTML = '<small>第 ' + (Math.floor(e.t / CONFIG.EPOCH) + 1) + ' 纪元</small>' + richText(e);
+        el.classList.add('show');
+        clearTimeout(captionTimer);
+        captionTimer = setTimeout(() => el.classList.remove('show'), 5200);
+    }
+    /** 事件文字里的文明名字染上各自的颜色 */
+    function richText(e) {
+        let s = esc(e.text);
+        const ids = (e.ids || []).slice().sort((a, b) => (world.civs[b].name || '').length - (world.civs[a].name || '').length);
+        for (const id of ids) {
+            const c = world.civs[id]; if (!c || !c.name) continue;
+            s = s.split(esc(c.name)).join('<span class="cn" style="color:' + civColor(c, 1, 74) + '">' + esc(c.name) + '</span>');
+        }
+        return s;
+    }
+    function esc(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
+
+    // ---------- 顶部信息 ----------
+    function renderTop() {
+        if (LAB) {
+            $('era').innerHTML = '<b>实验室模式</b> · 种子 ' + esc(labSeed);
+            $('traits').innerHTML = universeTraits(params).map(t => '<span class="tag">' + t + '</span>').join('');
+            return;
+        }
+        $('era').innerHTML = '第 <b>' + cal.universe + '</b> 号宇宙 · 第 <b>' + viewDay + '</b> 纪元 <span style="color:var(--dim)">/ ' + CONFIG.LIFE_DAYS + '</span>' + (viewDay !== cal.day ? ' <span class="tag" style="margin-left:6px">回看中</span>' : '');
+        $('traits').innerHTML = universeTraits(params).map(t => '<span class="tag">' + t + '</span>').join('');
+    }
+    function renderStats() {
+        const s = world.summary;
+        const lv = world.civs.reduce((m, c) => c.alive ? Math.max(m, c.level) : m, 0);
+        $('stats').innerHTML = '存活 <span>' + s.alive + '</span> · 灭亡 <span>' + s.dead + '</span> · 星际 <span>' + s.spacefaring + '</span> · 最高 <span>' + (lv ? levelName(lv) : '—') + '</span>';
+    }
+    function buildTicks() {
+        const box = $('ticks'); box.innerHTML = '';
+        if (LAB) return;
+        // 先在副本里把今天演一遍，标出大事件的位置（与正式播放完全一致）
+        // 为避免重复推演，这里只标已经发生的；播放时陆续补上
+        tickFrom = world.events.length;
+    }
+    let tickFrom = 0;
+    function renderTrack() {
+        let f, label;
+        if (LAB) { f = lifeFrac(world); label = '第 ' + (Math.floor(world.cycles / CONFIG.EPOCH) + 1) + ' 纪元'; }
+        else { f = (world.cycles - dayStart) / CONFIG.EPOCH; label = Math.round(Math.min(1, f) * 100) + '%'; }
+        f = Math.max(0, Math.min(1, f));
+        document.querySelector('#track .fill').style.width = (f * 100) + '%';
+        document.querySelector('#track .head').style.left = (f * 100) + '%';
+        $('clock').textContent = label;
+        if (!LAB) {
+            const box = $('ticks');
+            for (let i = tickFrom; i < world.events.length; i++) {
+                const e = world.events[i]; if (!e.major || e.t < dayStart) continue;
+                const d = document.createElement('div'); d.className = 'tick';
+                d.style.left = (100 * (e.t - dayStart) / CONFIG.EPOCH) + '%';
+                d.style.background = KIND_COLORS[e.kind] || '#fff';
+                d.title = e.text; box.appendChild(d);
+            }
+            tickFrom = world.events.length;
+        }
+    }
+    function setPlay() { $('play').textContent = playing ? '❚❚' : '▶'; }
+    function showEnd() {
+        const last = viewDay >= CONFIG.LIFE_DAYS;
+        const isToday = viewDay === cal.day;
+        $('endTitle').textContent = last ? '这个宇宙走到了尽头' : '第 ' + viewDay + ' 纪元结束';
+        $('endText').innerHTML = last ? '恒星一颗颗熄灭，宇宙归于热寂。<br>明天，第 ' + (cal.universe + 1) + ' 号宇宙将从一次新的大爆炸中诞生。'
+            : isToday ? '今天的历史已经演完。<br>明天这个宇宙会继续向前演化一个纪元。' : '可以继续看下一个纪元，或者回到今天。';
+        $('replay').textContent = '重看这个纪元';
+        $('endcard').classList.add('show');
+        const nx = $('endNext');
+        if (nx) nx.remove();
+        if (!isToday) {
+            const b = document.createElement('button'); b.className = 'btn2'; b.id = 'endNext'; b.style.marginLeft = '8px';
+            b.textContent = viewDay + 1 < cal.day ? '下一个纪元' : '回到今天';
+            b.onclick = () => openDay(viewDay + 1);
+            $('endcard').appendChild(b);
+        }
     }
 
-    function setupPointer(canvas) {
-        const pts = new Map();
-        let moved = false, startX = 0, startY = 0, pinchDist = 0;
-        const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // ---------- 面板 ----------
+    function openPanel(id) {
+        for (const p of document.querySelectorAll('.panel')) if (p.id !== id) p.classList.remove('open');
+        const el = $(id); el.classList.add('open');
+        for (const [b, p] of [['bConst', 'pConst'], ['bLog', 'pLog'], ['bDays', 'pDays'], ['bLab', 'pLab']]) $(b).classList.toggle('on', p === id);
+    }
+    function closePanels() { for (const p of document.querySelectorAll('.panel')) p.classList.remove('open'); for (const b of ['bConst', 'bLog', 'bDays', 'bLab']) $(b).classList.remove('on'); sel = -1; }
+    function lvTxt(v, lo, hi, a, b, c) { return v < lo ? a : v > hi ? c : b; }
+    function renderConst() {
+        const p = params;
+        const rows = [
+            ['首批文明', p.initialCivs + ' 个', '陆续在前 10 个纪元诞生'],
+            ['攻击倾向', p.aggression, lvTxt(p.aggression, 0.35, 0.6, '温和', '中等', '好战')],
+            ['合作倾向', p.cooperation, lvTxt(p.cooperation, 0.4, 0.65, '冷淡', '中等', '热络')],
+            ['猜疑程度', p.suspicion, lvTxt(p.suspicion, 0.35, 0.6, '信任', '警惕', '先下手为强')],
+            ['发展速度', p.growthRate, lvTxt(p.growthRate, 1.3, 1.7, '缓慢', '中等', '早熟')],
+            ['资源效率', p.resourceEfficiency, lvTxt(p.resourceEfficiency, 0.45, 0.55, '粗放', '中等', '精细')],
+            ['星际门槛', levelName(p.contactLevel), '达到后才能探测、接触与航行'],
+            ['探测范围', p.detectionRange, ''],
+            ['天灾频率', p.disasterRate, lvTxt(p.disasterRate, 0.8, 1.3, '平静', '中等', '动荡')],
+            ['新文明涌现', p.lifeRate, lvTxt(p.lifeRate, 0.9, 1.25, '稀少', '中等', '生机勃勃')]
+        ];
+        $('constBody').innerHTML = '<h2>' + (LAB ? '实验室宇宙' : '第 ' + cal.universe + ' 号宇宙') + '</h2>'
+            + '<div class="sub">' + (LAB ? '' : '大爆炸于 ' + cal.bigBang + ' · 共 ' + CONFIG.LIFE_DAYS + ' 个纪元，每天一个 · ') + '性格：' + universeTraits(p).join('、') + '</div>'
+            + '<div class="const">' + rows.map(r => '<div class="row"><span>' + r[0] + '</span><span>' + r[1] + (r[2] ? ' · ' + r[2] : '') + '</span></div>').join('') + '</div>'
+            + '<div class="sec">三条公理</div><div class="axiom">1. 生存是文明的第一需要<br>2. 文明不断增长扩张，但宇宙物质总量恒定为 ' + CONFIG.TOTAL_MATTER + '<br>3. 信息与航行都不能超过光速</div>'
+            + '<div class="sec">规则</div><div class="axiom">每个宇宙掷出一组常数，规则相同、性格不同。宇宙后期恒星不断辐射物质而回收停止，资源越来越紧，最终热寂；神级文明有可能飞升离开。人人看到的是同一个宇宙。</div>';
+    }
+    function renderLog() {
+        const onlyMajor = $('logMajor').classList.contains('on');
+        const ev = world.events.filter(e => !onlyMajor || e.major).slice().reverse();
+        $('logSub').textContent = '共 ' + world.events.length + ' 条记录 · 到第 ' + (Math.floor(world.cycles / CONFIG.EPOCH) + 1) + ' 纪元为止';
+        let html = '', lastD = -1;
+        for (const e of ev.slice(0, 400)) {
+            const d = Math.floor(e.t / CONFIG.EPOCH) + 1;
+            if (d !== lastD) { html += '<div class="sec">第 ' + d + ' 纪元</div>'; lastD = d; }
+            html += '<div class="ev' + (e.major ? ' major' : '') + '" data-x="' + e.x + '" data-y="' + e.y + '" data-id="' + ((e.ids && e.ids[0]) ?? -1) + '"><span class="t">' + (e.t % CONFIG.EPOCH) + '</span>' + richText(e) + '</div>';
+        }
+        $('logBody').innerHTML = html || '<div class="axiom">宇宙还很安静……</div>';
+    }
+    function renderDays() {
+        if (LAB) return;
+        let h = '';
+        for (let d = 1; d <= CONFIG.LIFE_DAYS; d++) h += '<button type="button" data-d="' + d + '"' + (d > cal.day ? ' disabled' : '') + (d === viewDay ? ' class="cur"' : '') + ' title="' + dateAdd(cal.bigBang, d - 1) + '">' + d + '</button>';
+        $('daysBody').innerHTML = h;
+    }
+    function renderCiv() {
+        const c = world.civs[sel]; if (!c) return;
+        const E = CONFIG.EPOCH;
+        const names = set => [...set].map(id => world.civs[id]).filter(o => o && o.alive).map(o => '<span class="cn" style="color:' + civColor(o, 1, 74) + '">' + esc(o.name) + '</span>').join('、') || '—';
+        const bio = world.events.filter(e => e.ids && e.ids.includes(c.id)).slice(-30).reverse();
+        const fol = follow.has(c.id);
+        $('civBody').innerHTML = '<h2><span class="chip" style="background:' + civColor(c) + '"></span>' + esc(c.name) + '</h2>'
+            + '<div class="sub">' + (c.alive ? levelName(c.level) + ' · ' + c.statusText() + ' · ' + (c.silent ? '静默' : c.loud ? '广播中' : '尚未发出信号') : (c.ascended ? '已飞升' : '已灭亡') + '：' + esc(c.cause)) + '</div>'
+            + '<button class="btn2' + (fol ? ' on' : '') + '" id="bFollow" type="button">' + (fol ? '★ 已关注' : '☆ 关注') + '</button>'
+            + '<dl class="kv">'
+            + '<dt>诞生</dt><dd>第 ' + (Math.floor(c.bornAt / E) + 1) + ' 纪元</dd>'
+            + (c.alive ? '<dt>年龄</dt><dd>' + (c.age / E).toFixed(1) + ' 纪元</dd>' : '<dt>终结</dt><dd>第 ' + (Math.floor(c.diedAt / E) + 1) + ' 纪元</dd>')
+            + '<dt>星系</dt><dd>' + (c.alive ? c.stars.size : (c.starsAtDeath || 0)) + '</dd>'
+            + (c.alive ? '<dt>物质</dt><dd>' + c.resources.toFixed(0) + '</dd><dt>科技</dt><dd>' + c.tech.toFixed(2) + '</dd>' : '')
+            + '<dt>性格</dt><dd>' + (c.aggressiveness > 0.6 ? '好战' : c.aggressiveness < 0.3 ? '温和' : '审慎') + ' · ' + (c.cooperativeness > 0.6 ? '乐于合作' : c.cooperativeness < 0.3 ? '孤僻' : '有所保留') + '</dd>'
+            + (c.alive ? '<dt>盟友</dt><dd>' + names(c.allies) + '</dd><dt>敌人</dt><dd>' + names(c.enemies) + '</dd>' : '')
+            + '</dl><div class="sec">传记</div>'
+            + (bio.map(e => '<div class="ev' + (e.major ? ' major' : '') + '"><span class="t">纪元' + (Math.floor(e.t / E) + 1) + '</span>' + richText(e) + '</div>').join('') || '<div class="axiom">还没有留下记载。</div>');
+        $('bFollow').onclick = () => { if (follow.has(c.id)) follow.delete(c.id); else follow.add(c.id); saveFollow(); renderCiv(); };
+    }
+    function followKey() { return 'cosmosFollow:' + (LAB ? 'lab' : cal.seed); }
+    function loadFollow() { try { follow = new Set(JSON.parse(localStorage.getItem(followKey()) || '[]')); } catch (e) { follow = new Set(); } }
+    function saveFollow() { try { localStorage.setItem(followKey(), JSON.stringify([...follow])); } catch (e) {} }
+    function toast(html, ms) {
+        const t = $('toast'); t.innerHTML = html; t.classList.add('show');
+        clearTimeout(toast.tm); toast.tm = setTimeout(() => t.classList.remove('show'), ms || 6000);
+    }
+    function greet() {
+        const lines = [];
+        for (const id of follow) {
+            const c = world.civs[id]; if (!c || !c.born) continue;
+            const n = '<span class="cn" style="color:' + civColor(c, 1, 74) + '">' + esc(c.name) + '</span>';
+            lines.push(c.alive ? n + '：' + levelName(c.level) + '，' + c.stars.size + ' 个星系' : n + '：' + (c.ascended ? '已飞升离开' : '已灭亡，' + esc(c.cause)));
+        }
+        let first = false; try { first = !localStorage.getItem('cosmosSeen'); localStorage.setItem('cosmosSeen', '1'); } catch (e) {}
+        if (lines.length) toast('<b>你关注的文明</b><br>' + lines.join('<br>'), 8000);
+        else if (first) toast('这是一个每天自己演化的宇宙，人人看到的都一样。<br>今天是第 ' + cal.day + ' 纪元，正在回放今天发生的事。点任意文明读它的传记，可以关注它。', 9000);
+    }
 
-        canvas.addEventListener('pointerdown', e => {
-            canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
-            const p = local(e);
-            pts.set(e.pointerId, p);
-            if (pts.size === 1) { moved = false; startX = p.x; startY = p.y; }
-            if (pts.size === 2) {
-                const [a, b] = [...pts.values()];
-                pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
-                moved = true;
-            }
-        });
-        canvas.addEventListener('pointermove', e => {
+    // ---------- 输入 ----------
+    function setupInput() {
+        const cv = $('sky');
+        const pts = new Map(); let moved = 0, pinch0 = 0, zoom0 = 1;
+        cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; cv.classList.add('dragging');
+            if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = Render.cam.zoom; } });
+        cv.addEventListener('pointermove', e => {
             if (!pts.has(e.pointerId)) return;
-            const p = local(e);
-            const prev = pts.get(e.pointerId);
-            pts.set(e.pointerId, p);
-            if (pts.size === 1) {
-                if (!moved && Math.hypot(p.x - startX, p.y - startY) > 6) { moved = true; canvas.classList.add('dragging'); }
-                if (moved) { Render.pan(p.x - prev.x, p.y - prev.y); dirty = true; }
-            } else if (pts.size === 2) {
-                const [a, b] = [...pts.values()];
-                const d = Math.hypot(a.x - b.x, a.y - b.y);
-                if (pinchDist > 0 && d > 0) Render.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
-                pinchDist = d;
-                dirty = true;
-            }
+            const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+            pts.set(e.pointerId, [e.clientX, e.clientY]);
+            if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); Render.cam.zoom = clampZ(zoom0 * d / pinch0); hold(); return; }
+            moved += Math.abs(dx) + Math.abs(dy);
+            if (moved > 4) { const [wx, wy] = Render.screenToWorldDelta(dx, dy); Render.cam.cx = wrapX(Render.cam.cx - wx); Render.cam.cy = wrapY(Render.cam.cy - wy); hold(); }
         });
-        const end = e => {
+        const up = e => {
             if (!pts.has(e.pointerId)) return;
-            const p = local(e);
-            pts.delete(e.pointerId);
-            if (pts.size === 0) {
-                canvas.classList.remove('dragging');
-                if (!moved && e.type === 'pointerup') {
-                    const c = Render.pick(world, p.x, p.y);
-                    selectedId = c ? (c.id === selectedId ? -1 : c.id) : -1;
-                    hideHint();
-                    forceUI();
-                }
+            pts.delete(e.pointerId); cv.classList.remove('dragging');
+            if (moved <= 4 && pts.size === 0 && world) {
+                const c = Render.pick(world, e.clientX, e.clientY);
+                if (c) { sel = c.id; openPanel('pCiv'); renderCiv(); } else if (sel >= 0) { sel = -1; $('pCiv').classList.remove('open'); }
             }
-            if (pts.size < 2) pinchDist = 0;
         };
-        canvas.addEventListener('pointerup', end);
-        canvas.addEventListener('pointercancel', end);
-        canvas.addEventListener('wheel', e => {
-            e.preventDefault();
-            const p = local(e);
-            Render.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
-            dirty = true;
-        }, { passive: false });
-        canvas.addEventListener('dblclick', () => { Render.resetView(); dirty = true; });
+        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+        cv.addEventListener('wheel', e => { e.preventDefault(); Render.cam.zoom = clampZ(Render.cam.zoom * Math.exp(-e.deltaY * 0.0015)); hold(); }, { passive: false });
+        cv.addEventListener('dblclick', () => { userUntil = 0; Render.cam.zoom = 1; });
+        addEventListener('keydown', e => {
+            if (e.target.tagName === 'INPUT') return;
+            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+            else if (e.key === 'Escape') closePanels();
+            else if (e.key >= '1' && e.key <= String(SPEEDS.length)) { speedIdx = +e.key - 1; $('speed').textContent = SPEEDS[speedIdx] + '×'; }
+        });
     }
-
-    function hideHint() { const h = UI.els['hint-toast']; if (h) h.style.display = 'none'; }
+    function clampZ(z) { return Math.max(0.55, Math.min(5, z)); }
+    function hold() { userUntil = performance.now() + 12000; focus = null; }
+    function togglePlay() {
+        if (!world || busy) return;
+        if (!LAB && world.cycles >= dayEnd) { openDay(viewDay); return; }
+        playing = !playing; setPlay();
+    }
 
     function setupControls() {
-        UI.buildParams(params, (key) => {
-            if (key !== 'initialCivs' && key !== 'simulationSpeed') dirty = true;   // 探测范围等影响绘制
-        });
-        const $ = id => document.getElementById(id);
-        const togglePlay = () => { setRunning(!running); forceUI(); };
-        const doStep = () => { setRunning(false); stepOnce(); forceUI(); };
-        const doReset = () => { setRunning(false); reset(); };
-
-        $('start-btn').addEventListener('click', togglePlay);
-        $('step-btn').addEventListener('click', doStep);
-        $('reset-btn').addEventListener('click', doReset);
-        $('qb-play').addEventListener('click', togglePlay);
-        $('qb-step').addEventListener('click', doStep);
-        $('qb-reset').addEventListener('click', doReset);
-
-        $('daily-btn').addEventListener('click', () => {
-            $('seed-input').value = todaySeed();
-            doReset();
-            setRunning(true); forceUI();
-        });
-        $('chron-list').addEventListener('click', e => {
-            let el = e.target;
-            while (el && el.getAttribute && !el.getAttribute('data-ev')) el = el.parentNode;
-            if (!el || !el.getAttribute) return;
-            const ev = world.events[+el.getAttribute('data-ev')];
-            if (!ev) return;
-            if (ev.ids.length) selectedId = ev.ids[ev.ids.length > 1 ? 1 : 0];
-            if (ev.x !== undefined) Render.centerOn(ev.x, ev.y);
-            forceUI();
-        });
-
-        $('seed-random').addEventListener('click', () => {
-            $('seed-input').value = randomSeedString();
-            doReset();
-        });
-        $('seed-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doReset(); } });
-
-        $('inspector').addEventListener('click', e => {
-            if (e.target && e.target.getAttribute && e.target.getAttribute('data-close')) { selectedId = -1; forceUI(); }
-        });
-
-        // 抽屉（窄屏）
-        const panel = $('control-panel'), backdrop = $('drawer-backdrop');
-        const setDrawer = open => { panel.classList.toggle('open', open); backdrop.classList.toggle('open', open); };
-        $('qb-panel').addEventListener('click', () => setDrawer(!panel.classList.contains('open')));
-        $('drawer-close').addEventListener('click', () => setDrawer(false));
-        backdrop.addEventListener('click', () => setDrawer(false));
-
-        // 窄屏默认收起图例
-        if (global.matchMedia && global.matchMedia('(max-width: 768px)').matches) $('legend').removeAttribute('open');
-
-        document.addEventListener('keydown', e => {
-            const tag = (e.target && e.target.tagName) || '';
-            if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-            else if (e.key === 'ArrowRight' || e.key === 's' || e.key === 'S') { e.preventDefault(); doStep(); }
-            else if (e.key === 'r' || e.key === 'R') doReset();
-            else if (e.key === 'Escape') { selectedId = -1; setDrawer(false); forceUI(); }
-        });
+        $('play').onclick = togglePlay;
+        $('speed').onclick = () => { speedIdx = (speedIdx + 1) % SPEEDS.length; $('speed').textContent = SPEEDS[speedIdx] + '×'; };
+        $('bConst').onclick = () => { if ($('pConst').classList.contains('open')) closePanels(); else { renderConst(); openPanel('pConst'); } };
+        $('bLog').onclick = () => { if ($('pLog').classList.contains('open')) closePanels(); else { renderLog(); openPanel('pLog'); } };
+        $('bDays').onclick = () => { if ($('pDays').classList.contains('open')) closePanels(); else { renderDays(); openPanel('pDays'); } };
+        $('bLab').onclick = () => { if ($('pLab').classList.contains('open')) closePanels(); else openPanel('pLab'); };
+        $('bCam').onclick = () => { director = !director; $('bCam').classList.toggle('on', director); if (director) userUntil = 0; };
+        $('logMajor').onclick = () => { $('logMajor').classList.toggle('on'); renderLog(); };
+        $('logBody').onclick = e => {
+            const el = e.target.closest('.ev'); if (!el) return;
+            Render.cam.cx = +el.dataset.x; Render.cam.cy = +el.dataset.y; Render.cam.zoom = 2; hold();
+            const id = +el.dataset.id; if (id >= 0 && world.civs[id]) { sel = id; }
+        };
+        $('daysBody').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; closePanels(); openDay(+b.dataset.d); };
+        $('replay').onclick = () => openDay(viewDay);
+        for (const x of document.querySelectorAll('[data-close]')) x.onclick = closePanels;
+        $('track').onclick = e => {
+            if (LAB || busy) return;
+            const r = $('track').getBoundingClientRect();
+            const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+            const target = dayStart + Math.round(f * CONFIG.EPOCH);
+            $('endcard').classList.remove('show');
+            if (target >= world.cycles) build(target, () => { playing = true; setPlay(); });
+            else { $('ticks').innerHTML = ''; tickFrom = 0; world = null; build(target, () => { tickFrom = 0; playing = true; setPlay(); }); }
+        };
+    }
+    function setupLab() {
+        $('bLab').style.display = ''; $('bDays').style.display = 'none';
+        let h = '<label>随机种子<input type="text" id="labSeed" value="' + esc(labSeed) + '"></label>';
+        for (const d of PARAM_DEFS) {
+            if (d.key === 'simulationSpeed') continue;
+            h += '<label>' + d.label + ' <b id="lv-' + d.key + '">' + (+params[d.key]).toFixed(d.digits) + '</b><input type="range" min="' + d.min + '" max="' + d.max + '" step="' + d.step + '" value="' + params[d.key] + '" data-k="' + d.key + '" data-dg="' + d.digits + '"></label>';
+        }
+        h += '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn2" id="labReset" type="button">重置宇宙</button><button class="btn2" id="labRand" type="button">随机常数</button></div>';
+        $('labBody').innerHTML = h;
+        $('labBody').oninput = e => {
+            const k = e.target.dataset.k; if (!k) return;
+            params[k] = +e.target.value; $('lv-' + k).textContent = params[k].toFixed(+e.target.dataset.dg);
+            if (world) world.contactLevel = params.contactLevel;
+            renderTop();
+        };
+        const reset = () => { labSeed = $('labSeed').value || 'lab'; world = null; sel = -1; build(0, () => { playing = true; setPlay(); renderTop(); }); };
+        $('labReset').onclick = reset;
+        $('labRand').onclick = () => { const s = String(Math.floor(Math.random() * 1e9)); $('labSeed').value = s; const r = rollConstants(s); Object.assign(params, r); setupLab(); reset(); openPanel('pLab'); };
     }
 
     function boot() {
-        UI.init();
-        seedStr = readSeedFromURL() || todaySeed();
-        UI.els['seed-input'].value = seedStr;
-        setupControls();
-        setupCanvas();
-        reset();
+        Render.init($('sky')); Render.resize();
+        addEventListener('resize', Render.resize);
+        setupInput(); setupControls();
+        if (LAB) {
+            params = Object.assign(defaultParams(), q.has('seed') ? rollConstants(labSeed) : {});
+            setupLab(); loadFollow(); renderTop();
+            build(0, () => { playing = true; setPlay(); });
+        } else {
+            cal = calendar(q.get('date') || todayStr());
+            params = rollConstants(cal.seed);
+            loadFollow(); renderTop();
+            let d = parseInt(q.get('day'), 10);
+            if (!(d >= 1 && d <= cal.day)) d = cal.day;
+            openDay(d);
+            const wait = setInterval(() => { if (world && !busy) { clearInterval(wait); greet(); } }, 200);
+        }
         global.requestAnimationFrame(frame);
     }
-
-    return { boot, get world() { return world; }, params };
+    return { boot, get world() { return world; }, get params() { return params; }, openDay };
 })();
 
-// 供调试 / Node 测试使用
-global.Cosmos = { CONFIG, PARAM_DEFS, defaultParams, createWorld, Sim, Render, Chart, UI, App, SpatialGrid, mulberry32, hashSeed, summarize, torusDist };
+// 供调试 / Node 使用
+global.Cosmos = { CONFIG, PARAM_DEFS, defaultParams, rollConstants, universeTraits, lifeFrac, calendar, todayStr, createWorld, Sim, Render, App, mulberry32, hashSeed, summarize, torusDist };
 
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', App.boot);
