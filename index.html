@@ -89,10 +89,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #loading .p i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);width:0}
 #toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;max-width:min(520px,90vw);padding:12px 16px;font-size:.82rem;line-height:1.6;color:#d7d7e0;display:none}
 #toast.show{display:block}
-#endcard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;text-align:center;padding:22px 26px;display:none;max-width:90vw}
-#endcard.show{display:block}
-#endcard h3{font-family:"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:1.2rem;letter-spacing:.1em;margin-bottom:8px}
-#endcard p{font-size:.82rem;color:var(--mut);line-height:1.7;margin-bottom:14px}
+#replay,#endNext{font-size:.75rem;color:var(--mut);padding:4px 8px;border-radius:8px;border:1px solid var(--line);white-space:nowrap;transition:color .2s,border-color .2s}
+#replay:hover,#endNext:hover{color:var(--fg)}
+#replay.hot,#endNext{color:var(--fg);border-color:rgba(255,255,255,.3)}
+#endNext{display:none}
+#endNext.show{display:inline-block}
 
 @media (max-width:640px){
   #top{padding:calc(10px + env(safe-area-inset-top)) 12px 0;flex-direction:column;gap:10px}
@@ -102,6 +103,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .panel{left:8px;right:8px;width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));max-height:58vh}
   #caption{font-size:.9rem;margin-bottom:10px}
   #bottom{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+  #bar{gap:8px;padding:8px 10px}
+  #replay .t{display:none}
 }
 </style>
 </head>
@@ -132,14 +135,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <div class="panel glass lab" id="pLab"><button class="x" data-close>✕</button><h2>实验室参数</h2><div class="sub">自由实验模式，参数实时生效（首批文明数需重置）</div><div id="labBody"></div></div>
 
 <div id="toast" class="glass"></div>
-<div id="endcard" class="glass"><h3 id="endTitle"></h3><p id="endText"></p><button class="btn2" id="replay" type="button">重看这个纪元</button></div>
 
 <div id="bottom">
   <div id="caption"></div>
   <div id="bar" class="glass">
     <button id="play" type="button" aria-label="播放/暂停">❚❚</button>
-    <button id="speed" type="button">1×</button>
+    <button id="speed" type="button">4×</button>
     <div id="track"><div class="rail"></div><div class="fill"></div><div id="ticks"></div><div class="head"></div></div>
+    <button id="replay" type="button" title="从这个纪元开头重放" aria-label="重放">↺<span class="t"> 重放</span></button>
+    <button id="endNext" type="button"></button>
     <div id="clock"></div>
   </div>
 </div>
@@ -1137,7 +1141,7 @@ const App = (function () {
     const BASE_SPEED = CONFIG.EPOCH / 75;          // 1× ：一个纪元约 75 秒演完
     const SPEEDS = LAB ? [1, 4, 16, 64] : [1, 4, 16];
     let cal, params, world, dayStart = 0, dayEnd = 0, viewDay = 1;
-    let playing = true, speedIdx = 0, acc = 0, busy = false;
+    let playing = true, speedIdx = 1, acc = 0, busy = false;
     let sel = -1, follow = new Set(), director = true, userUntil = 0;
     let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
     let labSeed = q.get('seed') || 'lab';
@@ -1163,7 +1167,7 @@ const App = (function () {
     function openDay(d) {
         viewDay = d;
         dayStart = (d - 1) * CONFIG.EPOCH; dayEnd = d * CONFIG.EPOCH;
-        $('endcard').classList.remove('show');
+        clearEnd();
         build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); });
     }
 
@@ -1282,20 +1286,18 @@ const App = (function () {
     function showEnd() {
         const last = viewDay >= CONFIG.LIFE_DAYS;
         const isToday = viewDay === cal.day;
-        $('endTitle').textContent = last ? '这个宇宙走到了尽头' : '第 ' + viewDay + ' 纪元结束';
-        $('endText').innerHTML = last ? '恒星一颗颗熄灭，宇宙归于热寂。<br>明天，第 ' + (cal.universe + 1) + ' 号宇宙将从一次新的大爆炸中诞生。'
-            : isToday ? '今天的历史已经演完。<br>明天这个宇宙会继续向前演化一个纪元。' : '可以继续看下一个纪元，或者回到今天。';
-        $('replay').textContent = '重看这个纪元';
-        $('endcard').classList.add('show');
+        const msg = last ? '恒星一颗颗熄灭，宇宙归于热寂。明天，第 ' + (cal.universe + 1) + ' 号宇宙将从新的大爆炸中诞生'
+            : isToday ? '今天的历史演完了，明天这个宇宙会继续向前一个纪元' : '第 ' + viewDay + ' 纪元结束';
+        const el = $('caption');
+        el.innerHTML = '<small>第 ' + viewDay + ' 纪元 · 结束</small>' + esc(msg);
+        el.classList.add('show');
+        clearTimeout(captionTimer);
+        captionTimer = setTimeout(() => el.classList.remove('show'), 8000);
+        $('replay').classList.add('hot');
         const nx = $('endNext');
-        if (nx) nx.remove();
-        if (!isToday) {
-            const b = document.createElement('button'); b.className = 'btn2'; b.id = 'endNext'; b.style.marginLeft = '8px';
-            b.textContent = viewDay + 1 < cal.day ? '下一个纪元' : '回到今天';
-            b.onclick = () => openDay(viewDay + 1);
-            $('endcard').appendChild(b);
-        }
+        if (!isToday) { nx.textContent = viewDay + 1 < cal.day ? '下一纪元 →' : '回到今天 →'; nx.classList.add('show'); }
     }
+    function clearEnd() { $('replay').classList.remove('hot'); $('endNext').classList.remove('show'); }
 
     // ---------- 面板 ----------
     function openPanel(id) {
@@ -1437,20 +1439,21 @@ const App = (function () {
             const id = +el.dataset.id; if (id >= 0 && world.civs[id]) { sel = id; }
         };
         $('daysBody').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; closePanels(); openDay(+b.dataset.d); };
-        $('replay').onclick = () => openDay(viewDay);
+        $('replay').onclick = () => { if (!world || busy) return; openDay(viewDay); };
+        $('endNext').onclick = () => openDay(viewDay + 1);
         for (const x of document.querySelectorAll('[data-close]')) x.onclick = closePanels;
         $('track').onclick = e => {
             if (LAB || busy) return;
             const r = $('track').getBoundingClientRect();
             const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
             const target = dayStart + Math.round(f * CONFIG.EPOCH);
-            $('endcard').classList.remove('show');
+            clearEnd();
             if (target >= world.cycles) build(target, () => { playing = true; setPlay(); });
             else { $('ticks').innerHTML = ''; tickFrom = 0; world = null; build(target, () => { tickFrom = 0; playing = true; setPlay(); }); }
         };
     }
     function setupLab() {
-        $('bLab').style.display = ''; $('bDays').style.display = 'none';
+        $('bLab').style.display = ''; $('bDays').style.display = 'none'; $('replay').style.display = 'none';
         let h = '<label>随机种子<input type="text" id="labSeed" value="' + esc(labSeed) + '"></label>';
         for (const d of PARAM_DEFS) {
             if (d.key === 'simulationSpeed') continue;
