@@ -1145,20 +1145,36 @@ const App = (function () {
     let sel = -1, follow = new Set(), director = true, userUntil = 0;
     let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
     let labSeed = q.get('seed') || 'lab';
+    let plan = null, lastShown = -1e9, warping = false, warpRate = 0;
+    const LEAD_S = 1.6, TAIL_MS = 3800, GAP_S = 0.9;   // 事件前慢放 1.6 秒、事件后停留 3.8 秒，空白段约 0.9 秒跳过
 
     // ---------- 推演 ----------
-    function build(toCycle, done) {
+    function build(toCycle, done, probeTo) {
         busy = true;
         const ld = $('loading'); ld.classList.remove('hide');
+        const sd = LAB ? labSeed : cal.seed;
+        const fresh = () => { const x = createWorld(params, sd); x.contactLevel = params.contactLevel; return x; };
         let w = world;
-        if (!w || w.cycles > toCycle || w.seed !== (LAB ? labSeed : cal.seed)) { w = createWorld(params, LAB ? labSeed : cal.seed); w.contactLevel = params.contactLevel; }
-        const from = w.cycles, total = Math.max(1, toCycle - from);
+        if (!w || w.cycles > toCycle || w.seed !== sd) w = fresh();
+        // 探针：同一宇宙的副本先把整个纪元演完，记下每个大事件的时刻，播放时据此跳过空白
+        const pr = probeTo ? fresh() : null;
+        const from = w.cycles, total = Math.max(1, (toCycle - from) + (pr ? probeTo : 0));
         (function chunk() {
             const t0 = performance.now();
-            while (w.cycles < toCycle && performance.now() - t0 < 40) Sim.step(w, params);
-            $('loadBar').style.width = (100 * (w.cycles - from) / total).toFixed(1) + '%';
-            $('loadText').textContent = '从大爆炸推演到第 ' + (Math.floor(toCycle / CONFIG.EPOCH) + 1) + ' 纪元';
-            if (w.cycles < toCycle) { setTimeout(chunk, 0); return; }
+            while (performance.now() - t0 < 40) {
+                let moved = false;
+                if (w.cycles < toCycle) { Sim.step(w, params); moved = true; }
+                if (pr && pr.cycles < probeTo) { Sim.step(pr, params); moved = true; }
+                if (!moved) break;
+            }
+            const doneN = (w.cycles - from) + (pr ? pr.cycles : 0);
+            $('loadBar').style.width = (100 * doneN / total).toFixed(1) + '%';
+            $('loadText').textContent = '从大爆炸推演到第 ' + (Math.floor((probeTo ? probeTo - 1 : toCycle) / CONFIG.EPOCH) + 1) + ' 纪元';
+            if (w.cycles < toCycle || (pr && pr.cycles < probeTo)) { setTimeout(chunk, 0); return; }
+            if (pr) {
+                const lo = probeTo - CONFIG.EPOCH;
+                plan = { day: viewDay, events: pr.events.filter(e => e.major && e.t >= lo && e.t < probeTo).map(e => ({ t: e.t, kind: e.kind, text: e.text })) };
+            }
             world = w; busy = false; lastEv = toCycle === 0 ? 0 : world.events.length;
             setTimeout(() => ld.classList.add('hide'), 150);
             done && done();
@@ -1167,8 +1183,9 @@ const App = (function () {
     function openDay(d) {
         viewDay = d;
         dayStart = (d - 1) * CONFIG.EPOCH; dayEnd = d * CONFIG.EPOCH;
-        clearEnd();
-        build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); });
+        clearEnd(); lastShown = -1e9;
+        const need = !LAB && !(plan && plan.day === d);
+        build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); }, need ? dayEnd : 0);
     }
 
     // ---------- 帧循环 ----------
@@ -1176,7 +1193,7 @@ const App = (function () {
         const dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
         if (world && !busy) {
             if (playing) {
-                acc += dt * BASE_SPEED * SPEEDS[speedIdx] * (focus && director ? 0.6 : 1);
+                acc += dt * pace(now);
                 let n = Math.min(60, Math.floor(acc)); acc -= n;
                 while (n-- > 0) {
                     if (!LAB && world.cycles >= dayEnd) { playing = false; setPlay(); showEnd(); break; }
@@ -1192,13 +1209,36 @@ const App = (function () {
         global.requestAnimationFrame(frame);
     }
 
+    /** 放映节奏：按事件推进。临近大事件和刚发生后按正常速度，中间的空白段快进跳过 */
+    function pace(now) {
+        const normal = BASE_SPEED * SPEEDS[speedIdx] * (focus && director ? 0.6 : 1);
+        warping = false;
+        if (LAB || !plan || plan.day !== viewDay) return normal;
+        const c = world.cycles;
+        let next = dayEnd;
+        for (const e of plan.events) if (e.t > c) { next = e.t; break; }
+        // 两个事件挨得很近时，等上一条字幕至少停留 2.4 秒再放下一条
+        if (next < dayEnd && next - c <= 1 && now - lastShown < 2400) return 0;
+        if (next >= dayEnd && dayEnd - c <= 1 && now - lastShown < TAIL_MS) return 0;   // 最后一条字幕放够再结束
+        if (now - lastShown < TAIL_MS) { warpRate = 0; return normal; }
+        const lead = normal * LEAD_S;
+        const gap = next - c - lead;
+        if (gap <= 0) { warpRate = 0; return normal; }
+        if (!warpRate) {
+            if (gap / GAP_S <= normal * 1.5) return normal;
+            warpRate = Math.min(gap / GAP_S, 600);      // 进入快进时定好速度，匀速跨过空白
+        }
+        warping = true;
+        return warpRate;
+    }
+
     // ---------- 导演镜头：大事件时推近 ----------
     function scanEvents() {
         const ev = world.events;
         for (let i = lastEv; i < ev.length; i++) {
             const e = ev[i];
             if (!e.major) continue;
-            caption(e);
+            caption(e); lastShown = performance.now();
             if (director && performance.now() > userUntil) focus = { x: e.x, y: e.y, until: performance.now() + 4200, zoom: e.kind === 'end' ? 0.9 : 2.1 };
         }
         lastEv = ev.length;
@@ -1257,20 +1297,25 @@ const App = (function () {
     function buildTicks() {
         const box = $('ticks'); box.innerHTML = '';
         if (LAB) return;
-        // 先在副本里把今天演一遍，标出大事件的位置（与正式播放完全一致）
-        // 为避免重复推演，这里只标已经发生的；播放时陆续补上
-        tickFrom = world.events.length;
+        // 探针已把这个纪元演过一遍：一开始就标出全部大事件
+        if (plan && plan.day === viewDay) for (const e of plan.events) {
+            const d = document.createElement('div'); d.className = 'tick';
+            d.style.left = (100 * (e.t - dayStart) / CONFIG.EPOCH) + '%';
+            d.style.background = KIND_COLORS[e.kind] || '#fff';
+            d.title = e.text; box.appendChild(d);
+        }
+        tickFrom = Infinity;
     }
     let tickFrom = 0;
     function renderTrack() {
         let f, label;
         if (LAB) { f = lifeFrac(world); label = '第 ' + (Math.floor(world.cycles / CONFIG.EPOCH) + 1) + ' 纪元'; }
-        else { f = (world.cycles - dayStart) / CONFIG.EPOCH; label = Math.round(Math.min(1, f) * 100) + '%'; }
+        else { f = (world.cycles - dayStart) / CONFIG.EPOCH; label = (warping ? '⏩ ' : '') + Math.round(Math.min(1, f) * 100) + '%'; }
         f = Math.max(0, Math.min(1, f));
         document.querySelector('#track .fill').style.width = (f * 100) + '%';
         document.querySelector('#track .head').style.left = (f * 100) + '%';
         $('clock').textContent = label;
-        if (!LAB) {
+        if (!LAB && !(plan && plan.day === viewDay)) {
             const box = $('ticks');
             for (let i = tickFrom; i < world.events.length; i++) {
                 const e = world.events[i]; if (!e.major || e.t < dayStart) continue;
@@ -1448,8 +1493,9 @@ const App = (function () {
             const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
             const target = dayStart + Math.round(f * CONFIG.EPOCH);
             clearEnd();
+            lastShown = -1e9;
             if (target >= world.cycles) build(target, () => { playing = true; setPlay(); });
-            else { $('ticks').innerHTML = ''; tickFrom = 0; world = null; build(target, () => { tickFrom = 0; playing = true; setPlay(); }); }
+            else { world = null; build(target, () => { playing = true; setPlay(); }); }
         };
     }
     function setupLab() {
