@@ -1146,7 +1146,9 @@ const App = (function () {
     let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
     let labSeed = q.get('seed') || 'lab';
     let plan = null, lastShown = -1e9, warping = false, warpRate = 0;
-    const LEAD_S = 1.6, TAIL_MS = 3800, GAP_S = 0.9;   // 事件前慢放 1.6 秒、事件后停留 3.8 秒，空白段约 0.9 秒跳过
+    const LEAD_S = 1.6, TAIL_MS = 3800;   // 事件前慢放 1.6 秒、事件后停留 3.8 秒
+    /** 空白段用多少秒跨过：对数压缩，短空白几乎不压，长空白压得多但仍比短的长（1× 下 5 秒≈1.1 秒，75 秒≈2.1 秒） */
+    const gapSeconds = cycles => 0.4 + 0.4 * Math.log(1 + cycles / BASE_SPEED);
 
     // ---------- 推演 ----------
     function build(toCycle, done, probeTo) {
@@ -1225,8 +1227,9 @@ const App = (function () {
         const gap = next - c - lead;
         if (gap <= 0) { warpRate = 0; return normal; }
         if (!warpRate) {
-            if (gap / GAP_S <= normal * 1.5) return normal;
-            warpRate = Math.min(gap / GAP_S, 600);      // 进入快进时定好速度，匀速跨过空白
+            const rate = gap / gapSeconds(gap);
+            if (rate <= normal * 1.5) return normal;
+            warpRate = Math.min(rate, 600);      // 进入快进时定好速度，匀速跨过空白
         }
         warping = true;
         return warpRate;
