@@ -163,6 +163,7 @@ const CONFIG = {
     EPOCH: 500,                 // 一个纪元 = 现实中的一天
     LIFE_DAYS: 42,              // 一个宇宙从大爆炸到热寂共 42 个纪元
     ORIGIN: '2026-12-25',       // 第 1 号宇宙的大爆炸之日（北京时间）
+    BEACON_FROM: '2026-12-31',  // 从这一天的纪元起，每个纪元开头混入 drand 公开随机数（之前的纪元保持原样）
     TECH_K: 0.16,               // 科技发展速度系数
     WAR_K: 0.45,                // 战争频率系数
     ASCEND_AFTER: 2000,         // 神级文明维持这么久后可能飞升
@@ -857,6 +858,11 @@ const Sim = (function () {
     }
 
     function step(world, p) {
+        // 纪元开头：用这个纪元的公开随机数重新播种，谁也无法提前算出今天会发生什么
+        if (world.beacons && world.cycles % CONFIG.EPOCH === 0) {
+            const k = world.cycles / CONFIG.EPOCH + 1, b = world.beacons[k];
+            if (b) world.rng = mulberry32(hashSeed(world.seed + '|epoch' + k + '|' + b));
+        }
         world.cycles++;
         for (const c of world.civs) if (!c.born && c.bornAt <= world.cycles) birth(world, c);
         emergence(world, p);
@@ -972,6 +978,47 @@ function calendar(dateStr) {
     const u = Math.floor(idx / CONFIG.LIFE_DAYS);
     return { universe: u + 1, day: idx % CONFIG.LIFE_DAYS + 1, seed: 'universe-' + (u + 1), bigBang: dateAdd(CONFIG.ORIGIN, u * CONFIG.LIFE_DAYS) };
 }
+// ============================== BEACON：drand 公开随机数 ==============================
+// League of Entropy 的 drand 每 30 秒公布一个带签名的随机数，过去的值永远不变、未来的值谁也不知道。
+// 每个纪元取北京时间当天 0:00 那一轮。
+const Beacon = {
+    GENESIS: 1595431050, PERIOD: 30,
+    HOSTS: ['https://api.drand.sh', 'https://drand.cloudflare.com', 'https://api2.drand.sh', 'https://api3.drand.sh'],
+    roundFor(dateStr) { return Math.floor((Date.parse(dateStr + 'T00:00:00+08:00') / 1000 - this.GENESIS) / this.PERIOD) + 1; },
+    /** 这个宇宙第 1..day 纪元里需要公开随机数的那些：{ epoch, date, round } */
+    needed(cal, day) {
+        const out = [];
+        for (let k = 1; k <= day; k++) {
+            const date = dateAdd(cal.bigBang, k - 1);
+            if (date >= CONFIG.BEACON_FROM) out.push({ epoch: k, date, round: this.roundFor(date) });
+        }
+        return out;
+    },
+    async fetchRound(r) {
+        const key = 'cosmos.drand.' + r;
+        try { const v = globalThis.localStorage && localStorage.getItem(key); if (v) return v; } catch (e) {}
+        let last;
+        for (const h of this.HOSTS) {
+            try {
+                const res = await fetch(h + '/public/' + r, { cache: 'force-cache' });
+                if (!res.ok) { last = new Error(h + ' ' + res.status); continue; }
+                const j = await res.json();
+                if (j.round !== r || !/^[0-9a-f]{64}$/.test(j.randomness)) { last = new Error('bad beacon'); continue; }
+                try { globalThis.localStorage && localStorage.setItem(key, j.randomness); } catch (e) {}
+                return j.randomness;
+            } catch (e) { last = e; }
+        }
+        throw last || new Error('drand unreachable');
+    },
+    /** 把第 1..day 纪元的公开随机数填进 map（epoch → randomness hex） */
+    async load(cal, day, map) {
+        const need = this.needed(cal, day).filter(n => !map[n.epoch]);
+        const vals = await Promise.all(need.map(n => this.fetchRound(n.round)));
+        need.forEach((n, i) => { map[n.epoch] = vals[i]; });
+        return map;
+    }
+};
+
 function civHue(c) { return (c.id * 137.508 + 20) % 360; }
 function civColor(c, a, l) { return 'hsla(' + civHue(c).toFixed(0) + ',72%,' + (l || 64) + '%,' + (a === undefined ? 1 : a) + ')'; }
 const KIND_COLORS = { destroy: '#ff6b5b', war: '#ff6b5b', darkforest: '#ff3d6e', supernova: '#ffd36b', ascend: '#c8a8ff', alliance: '#6fe3c0',
@@ -1145,6 +1192,7 @@ const App = (function () {
     let sel = -1, follow = new Set(), director = true, userUntil = 0;
     let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
     let labSeed = q.get('seed') || 'lab';
+    const beacons = {};   // 纪元 → drand 随机数
     let plan = null, lastShown = -1e9, warping = false, warpRate = 0;
     const LEAD_S = 1.6, TAIL_MS = 3800;   // 事件前慢放 1.6 秒、事件后停留 3.8 秒
     /** 空白段用多少秒跨过：对数压缩，短空白几乎不压，长空白压得多但仍比短的长（1× 下 5 秒≈1.1 秒，75 秒≈2.1 秒） */
@@ -1155,7 +1203,7 @@ const App = (function () {
         busy = true;
         const ld = $('loading'); ld.classList.remove('hide');
         const sd = LAB ? labSeed : cal.seed;
-        const fresh = () => { const x = createWorld(params, sd); x.contactLevel = params.contactLevel; return x; };
+        const fresh = () => { const x = createWorld(params, sd); x.contactLevel = params.contactLevel; if (!LAB) x.beacons = beacons; return x; };
         let w = world;
         if (!w || w.cycles > toCycle || w.seed !== sd) w = fresh();
         // 探针：同一宇宙的副本先把整个纪元演完，记下每个大事件的时刻，播放时据此跳过空白
@@ -1187,7 +1235,16 @@ const App = (function () {
         dayStart = (d - 1) * CONFIG.EPOCH; dayEnd = d * CONFIG.EPOCH;
         clearEnd(); lastShown = -1e9;
         const need = !LAB && !(plan && plan.day === d);
-        build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); }, need ? dayEnd : 0);
+        const go = () => build(dayStart, () => { buildTicks(); playing = true; setPlay(); renderTop(); renderDays(); }, need ? dayEnd : 0);
+        if (LAB) return go();
+        busy = true; $('loading').classList.remove('hide');
+        $('loadText').textContent = '正在取得公开随机数（drand）';
+        (function tryLoad(n) {
+            Beacon.load(cal, d, beacons).then(go).catch(() => {
+                $('loadText').textContent = '取不到公开随机数，' + Math.min(30, 3 * (n + 1)) + ' 秒后重试';
+                setTimeout(() => tryLoad(n + 1), 1000 * Math.min(30, 3 * (n + 1)));
+            });
+        })(0);
     }
 
     // ---------- 帧循环 ----------
@@ -1544,7 +1601,7 @@ const App = (function () {
 })();
 
 // 供调试 / Node 使用
-global.Cosmos = { CONFIG, PARAM_DEFS, defaultParams, rollConstants, universeTraits, lifeFrac, calendar, todayStr, createWorld, Sim, Render, App, mulberry32, hashSeed, summarize, torusDist };
+global.Cosmos = { Beacon, CONFIG, PARAM_DEFS, defaultParams, rollConstants, universeTraits, lifeFrac, calendar, todayStr, createWorld, Sim, Render, App, mulberry32, hashSeed, summarize, torusDist };
 
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', App.boot);

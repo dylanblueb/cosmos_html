@@ -5,12 +5,15 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
-const sb = { console }; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, sb);
+const sb = { console, fetch }; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, sb);
 const C = sb.Cosmos, E = C.CONFIG.EPOCH;
 const date = process.argv[2] || C.todayStr();
 const cal = C.calendar(date);
 const p = C.rollConstants(cal.seed);
+(async () => {
+const beacons = await C.Beacon.load(cal, cal.day, {});
 const w = C.createWorld(p, cal.seed);
+w.beacons = beacons;
 for (let i = 0; i < cal.day * E; i++) C.Sim.step(w, p);
 const s = w.summary;
 const today = w.events.filter(e => e.major && e.t >= (cal.day - 1) * E);
@@ -26,5 +29,7 @@ console.log(JSON.stringify({
   strongest: top ? { name: top.name, stars: top.stars.size, level: LV[top.level] } : null,
   headline: today.length ? today[today.length - 1].text : '这个纪元很安静',
   majorEvents: today.slice(-8).reverse().map(e => ({ cycle: e.t, text: e.text })),
-  majorEventCount: today.length
+  majorEventCount: today.length,
+  beacon: beacons[cal.day] ? { round: C.Beacon.roundFor(date), randomness: beacons[cal.day] } : null
 }, null, 2));
+})().catch(e => { console.error('drand:', e.message); process.exit(1); });
