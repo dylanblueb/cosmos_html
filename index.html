@@ -64,6 +64,22 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ev .t{color:var(--dim);font-size:.7rem;margin-right:6px;font-variant-numeric:tabular-nums}
 .ev.major{color:var(--fg)}
 .cn{font-weight:500}
+.kv .star{display:block;cursor:pointer;line-height:1.5}
+.kv .star:hover{color:var(--acc)}
+.kv .star i{font-style:normal;color:var(--dim);font-size:.74rem;margin-left:4px}
+#rankBtn{margin-top:8px;font-size:.74rem;color:var(--mut);padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--glass)}
+#rankBtn:hover,#rankBtn.on{color:var(--fg)}
+#rank{margin-top:6px;width:230px;max-height:min(46vh,420px);overflow:auto;padding:6px 4px;display:none}
+#rank.open{display:block}
+#rank .r{display:grid;grid-template-columns:10px 1fr auto auto;gap:8px;align-items:center;font-size:.76rem;padding:4px 8px;border-radius:8px;cursor:pointer;color:#c9c9d3}
+#rank .r:hover,#rank .r.sel{background:rgba(255,255,255,.06)}
+#rank .r .d{width:8px;height:8px;border-radius:50%}
+#rank .r em{font-style:normal;color:var(--dim);font-size:.7rem}
+#rank .r b{font-weight:500;color:var(--fg);min-width:2.2em;text-align:right}
+#tip{position:absolute;bottom:26px;transform:translateX(-50%);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis;font-size:.74rem;padding:5px 10px;border-radius:8px;background:rgba(10,10,20,.92);border:1px solid var(--line);color:#ddd;pointer-events:none;display:none;z-index:3}
+#track .tick::before{content:'';position:absolute;left:-5px;right:-5px;top:-6px;bottom:-6px}
+#track .tick:hover{transform:scaleY(1.5)}
+@media (max-width:640px){#rank{width:200px;max-height:34vh}}
 .btn2{font-size:.78rem;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
 .btn2:hover,.btn2.on{color:var(--fg);border-color:rgba(255,255,255,.25)}
 .days{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
@@ -118,6 +134,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div id="era"></div>
     <div id="traits"></div>
     <div id="stats"></div>
+    <button id="rankBtn" type="button">文明榜 ▾</button>
+    <div id="rank" class="glass"></div>
   </div>
   <div id="tools">
     <button id="bConst" type="button">本宇宙常数</button>
@@ -141,7 +159,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <div id="bar" class="glass">
     <button id="play" type="button" aria-label="播放/暂停">❚❚</button>
     <button id="speed" type="button">4×</button>
-    <div id="track"><div class="rail"></div><div class="fill"></div><div id="ticks"></div><div class="head"></div></div>
+    <div id="track"><div class="rail"></div><div class="fill"></div><div id="ticks"></div><div class="head"></div><div id="tip"></div></div>
     <button id="replay" type="button" title="从这个纪元开头重放" aria-label="重放">↺<span class="t"> 重放</span></button>
     <button id="endNext" type="button"></button>
     <div id="clock"></div>
@@ -468,7 +486,7 @@ const Sim = (function () {
             o.stars.delete(best.id);
             inside = '，就在 ' + name(o) + ' 的疆域之内';
         }
-        best.owner = c.id;
+        best.owner = c.id; best.gotAt = world.cycles; best.how = 'home';
         c.stars.add(best.id);
         const take = Math.min(best.matter * 0.3, 40);
         best.matter -= take; c.resources = take; c.peakResources = take;
@@ -714,7 +732,7 @@ const Sim = (function () {
             const s = world.stars[f.star];
             if (!a.alive || !s.alive) { world.env += f.cargo; return; }
             if (s.owner === -1) {
-                s.owner = a.id; a.stars.add(s.id); a.resources += f.cargo;
+                s.owner = a.id; s.gotAt = world.cycles; s.how = 'colony'; a.stars.add(s.id); a.resources += f.cargo;
                 world.counts.colonies++;
                 const n = a.stars.size;
                 if (n === 10 || n === 25 || n === 50) log(world, 'empire', name(a) + ' 的疆域扩张到 ' + n + ' 个星系', s.x, s.y, [a.id], n >= 25);
@@ -761,7 +779,7 @@ const Sim = (function () {
             let take = -1;
             for (const sid of b.stars) if (sid !== b.home) { take = sid; break; }
             if (take >= 0) {
-                b.stars.delete(take); a.stars.add(take); world.stars[take].owner = a.id;
+                b.stars.delete(take); a.stars.add(take); world.stars[take].owner = a.id; world.stars[take].gotAt = world.cycles; world.stars[take].how = 'conquer'; world.stars[take].from = b.id;
             } else {
                 kill(world, b, a, '被 ' + name(a) + ' 毁灭');
                 const prey = levelName(b.level);
@@ -1087,6 +1105,23 @@ const Render = (function () {
         }
         ctx.globalCompositeOperation = 'source-over';
 
+        // 领土：母星到每颗殖民星的细线，殖民星外一个小圈（选中的文明更亮）
+        for (const c of world.civs) {
+            if (!c.alive || c.stars.size < 2) continue;
+            const hs = world.stars[c.home], on = sel === c.id;
+            ctx.lineWidth = on ? 1.2 : 0.8;
+            for (const sid of c.stars) {
+                if (sid === c.home) continue;
+                const st = world.stars[sid];
+                ctx.setLineDash(on ? [] : [2, 3]);
+                linkXY(hs.x, hs.y, st.x, st.y, civColor(c, on ? 0.75 : 0.32, 70));
+                ctx.setLineDash([]);
+                ctx.strokeStyle = civColor(c, on ? 0.95 : 0.55, 72);
+                copies(st.x, st.y, 8, (sx, sy) => { ctx.beginPath(); ctx.arc(sx, sy, (on ? 5 : 3.5) * Math.sqrt(cam.zoom), 0, 6.2832); ctx.stroke(); });
+            }
+        }
+        ctx.lineWidth = 1;
+
         // 恒星
         for (const st of world.stars) {
             const r = st.alive ? Math.max(0.6, Math.min(2.6, Math.sqrt(st.matter) * 0.18)) * Math.sqrt(cam.zoom) : 0.7;
@@ -1169,6 +1204,13 @@ const Render = (function () {
             });
         }
     }
+    function linkXY(x0, y0, x1, y1, color) {
+        const s = scale(), dx = torusDX(x0, x1), dy = torusDY(y0, y1);
+        ctx.strokeStyle = color;
+        copies(x0, y0, Math.max(Math.abs(dx), Math.abs(dy)) * s + 10, (sx, sy) => {
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + dx * s, sy + dy * s); ctx.stroke();
+        });
+    }
     function link(a, b, color, dash) {
         if (!b || !b.alive) return;
         const s = scale(), dx = torusDX(a.x, b.x), dy = torusDY(a.y, b.y);
@@ -1189,7 +1231,7 @@ const App = (function () {
     const SPEEDS = LAB ? [1, 4, 16, 64] : [1, 4, 16];
     let cal, params, world, dayStart = 0, dayEnd = 0, viewDay = 1;
     let playing = true, speedIdx = 1, acc = 0, busy = false;
-    let sel = -1, follow = new Set(), director = true, userUntil = 0;
+    let sel = -1, follow = new Set(), director = true, userUntil = 0, rankT = 0;
     let focus = null, lastEv = 0, captionTimer = 0, lastT = 0, uiT = 0, drift = 0;
     let labSeed = q.get('seed') || 'lab';
     const beacons = {};   // 纪元 → drand 随机数
@@ -1263,7 +1305,7 @@ const App = (function () {
             }
             camera(dt);
             Render.draw(world, sel, follow);
-            if (now - uiT > 250) { uiT = now; renderStats(); renderTrack(); if (sel >= 0 && $('pCiv').classList.contains('open')) renderCiv(); }
+            if (now - uiT > 250) { uiT = now; renderStats(); renderTrack(); if (now - rankT > 1000) { rankT = now; renderRank(); } if (sel >= 0 && $('pCiv').classList.contains('open')) renderCiv(); }
         }
         global.requestAnimationFrame(frame);
     }
@@ -1349,6 +1391,11 @@ const App = (function () {
         $('era').innerHTML = '第 <b>' + cal.universe + '</b> 号宇宙 · 第 <b>' + viewDay + '</b> 纪元 <span style="color:var(--dim)">/ ' + CONFIG.LIFE_DAYS + '</span>' + (viewDay !== cal.day ? ' <span class="tag" style="margin-left:6px">回看中</span>' : '');
         $('traits').innerHTML = universeTraits(params).map(t => '<span class="tag">' + t + '</span>').join('');
     }
+    function renderRank() {
+        if (!$('rank').classList.contains('open')) return;
+        const list = world.civs.filter(c => c.alive && c.born).sort((a, b) => b.stars.size - a.stars.size || b.level - a.level || b.resources - a.resources);
+        $('rank').innerHTML = list.map(c => '<div class="r' + (c.id === sel ? ' sel' : '') + '" data-id="' + c.id + '"><span class="d" style="background:' + civColor(c) + '"></span><span>' + (follow.has(c.id) ? '★ ' : '') + esc(c.name) + '</span><em>' + levelName(c.level) + '</em><b>' + c.stars.size + ' 星</b></div>').join('') || '<div class="axiom" style="padding:6px 8px">还没有文明诞生</div>';
+    }
     function renderStats() {
         const s = world.summary;
         const lv = world.civs.reduce((m, c) => c.alive ? Math.max(m, c.level) : m, 0);
@@ -1362,7 +1409,7 @@ const App = (function () {
             const d = document.createElement('div'); d.className = 'tick';
             d.style.left = (100 * (e.t - dayStart) / CONFIG.EPOCH) + '%';
             d.style.background = KIND_COLORS[e.kind] || '#fff';
-            d.title = e.text; box.appendChild(d);
+            d.dataset.text = e.text; d.dataset.t = e.t; box.appendChild(d);
         }
         tickFrom = Infinity;
     }
@@ -1382,7 +1429,7 @@ const App = (function () {
                 const d = document.createElement('div'); d.className = 'tick';
                 d.style.left = (100 * (e.t - dayStart) / CONFIG.EPOCH) + '%';
                 d.style.background = KIND_COLORS[e.kind] || '#fff';
-                d.title = e.text; box.appendChild(d);
+                d.dataset.text = e.text; d.dataset.t = e.t; box.appendChild(d);
             }
             tickFrom = world.events.length;
         }
@@ -1465,10 +1512,21 @@ const App = (function () {
             + '<dt>星系</dt><dd>' + (c.alive ? c.stars.size : (c.starsAtDeath || 0)) + '</dd>'
             + (c.alive ? '<dt>物质</dt><dd>' + c.resources.toFixed(0) + '</dd><dt>科技</dt><dd>' + c.tech.toFixed(2) + '</dd>' : '')
             + '<dt>性格</dt><dd>' + (c.aggressiveness > 0.6 ? '好战' : c.aggressiveness < 0.3 ? '温和' : '审慎') + ' · ' + (c.cooperativeness > 0.6 ? '乐于合作' : c.cooperativeness < 0.3 ? '孤僻' : '有所保留') + '</dd>'
+            + (c.alive ? '<dt>领土</dt><dd>' + territory(c) + '</dd>' : '')
             + (c.alive ? '<dt>盟友</dt><dd>' + names(c.allies) + '</dd><dt>敌人</dt><dd>' + names(c.enemies) + '</dd>' : '')
             + '</dl><div class="sec">传记</div>'
             + (bio.map(e => '<div class="ev' + (e.major ? ' major' : '') + '"><span class="t">纪元' + (Math.floor(e.t / E) + 1) + '</span>' + richText(e) + '</div>').join('') || '<div class="axiom">还没有留下记载。</div>');
         $('bFollow').onclick = () => { if (follow.has(c.id)) follow.delete(c.id); else follow.add(c.id); saveFollow(); renderCiv(); };
+    }
+    function territory(c) {
+        const E = CONFIG.EPOCH;
+        const ids = [...c.stars].sort((a, b) => (a === c.home ? -1 : b === c.home ? 1 : (world.stars[a].gotAt || 0) - (world.stars[b].gotAt || 0)));
+        return ids.map(sid => {
+            const st = world.stars[sid];
+            const how = sid === c.home ? '母星' : st.how === 'conquer' ? '夺自 ' + esc((world.civs[st.from] || {}).name || '?') : '殖民';
+            const when = st.gotAt != null && sid !== c.home ? '·第' + (Math.floor((st.gotAt - 1) / E) + 1) + '纪元' : '';
+            return '<span class="star" data-x="' + st.x.toFixed(1) + '" data-y="' + st.y.toFixed(1) + '">' + sid + ' 号星 <i>' + how + when + '</i></span>';
+        }).join('');
     }
     function followKey() { return 'cosmosFollow:' + (LAB ? 'lab' : cal.seed); }
     function loadFollow() { try { follow = new Set(JSON.parse(localStorage.getItem(followKey()) || '[]')); } catch (e) { follow = new Set(); } }
@@ -1547,6 +1605,25 @@ const App = (function () {
         $('replay').onclick = () => { if (!world || busy) return; openDay(viewDay); };
         $('endNext').onclick = () => openDay(viewDay + 1);
         for (const x of document.querySelectorAll('[data-close]')) x.onclick = closePanels;
+        $('rankBtn').onclick = () => { const o = $('rank').classList.toggle('open'); $('rankBtn').classList.toggle('on', o); $('rankBtn').textContent = o ? '文明榜 ▴' : '文明榜 ▾'; renderRank(); };
+        $('rank').onpointerdown = e => {
+            const el = e.target.closest('.r'); if (!el) return;
+            const c = world.civs[+el.dataset.id]; if (!c) return;
+            sel = c.id; Render.cam.cx = c.x; Render.cam.cy = c.y; Render.cam.zoom = Math.max(Render.cam.zoom, 1.6); hold();
+            openPanel('pCiv'); renderCiv(); renderRank();
+        };
+        $('civBody').addEventListener('pointerdown', e => {
+            const el = e.target.closest('.star'); if (!el) return;
+            Render.cam.cx = +el.dataset.x; Render.cam.cy = +el.dataset.y; Render.cam.zoom = Math.max(Render.cam.zoom, 2); hold();
+        });
+        $('ticks').addEventListener('mouseover', e => {
+            const d = e.target.closest('.tick'); if (!d) return;
+            const tip = $('tip');
+            tip.textContent = d.dataset.text; tip.style.display = 'block';
+            const tw = $('track').clientWidth, half = tip.offsetWidth / 2, x = parseFloat(d.style.left) / 100 * tw;
+            tip.style.left = Math.max(half - 40, Math.min(tw - half + 40, x)) + 'px';
+        });
+        $('ticks').addEventListener('mouseout', e => { if (e.target.closest('.tick')) $('tip').style.display = 'none'; });
         $('track').onclick = e => {
             if (LAB || busy) return;
             const r = $('track').getBoundingClientRect();
